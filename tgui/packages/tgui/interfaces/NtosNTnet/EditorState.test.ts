@@ -8,6 +8,7 @@ import {
   insertBlock,
   moveBlock,
   removeBlock,
+  reconcileEditorBlocks,
   serializeBlocks,
 } from './EditorState';
 import type { SiteBlock } from './BlockData';
@@ -141,5 +142,25 @@ describe('NTnet extended block state', () => {
     const changed = editBlock(state, 5, { align: 'left', author: 'Новый автор' });
     expect(serializeBlocks(changed)[5]).toEqual({ ...extended[5], align: 'left', author: 'Новый автор' });
     expect(serializeBlocks(state)[5]).toEqual(extended[5]);
+  });
+});
+
+
+describe('NTnet free editor reconciliation', () => {
+  test('unchanged blocks keep their identity after insertion and reordering', () => {
+    const state = editBlock(createEditorState(initial), 2, { collapsed: true });
+    const result = reconcileEditorBlocks(state, [{ type: 'p', text: 'New' }, initial[2], initial[0], ...initial.slice(3)]);
+    expect(result.blocks[1].editorId).toBe(2);
+    expect(result.blocks[1].collapsed).toBe(true);
+    expect(result.blocks[2].editorId).toBe(0);
+    expect(new Set(result.blocks.map((block) => block.editorId)).size).toBe(result.blocks.length);
+  });
+  test('edited same-position block preserves identity and payload', () => {
+    const state = editBlock(createEditorState(initial), 1, { collapsed: true });
+    const blocks = initial.map((block, i) => i === 1 ? { ...block, text: 'Updated', format: '1111111' } : block);
+    const result = reconcileEditorBlocks(state, blocks);
+    expect(serializeBlocks(result)).toEqual(blocks);
+    expect(result.blocks[1].editorId).toBe(1);
+    expect(result.blocks[1].collapsed).toBe(true);
   });
 });

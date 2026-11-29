@@ -111,3 +111,35 @@ export function moveBlock(state: EditorState, id: number, direction: -1 | 1): Ed
   [blocks[index], blocks[target]] = [blocks[target], blocks[index]];
   return { ...state, blocks };
 }
+
+// Reuse IDs for unchanged blocks, even when a block was inserted before them.
+// A changed block at the same available position/type retains its UI state.
+export function reconcileEditorBlocks(state: EditorState, blocks: SiteBlock[]): EditorState {
+  const previous = serializeBlocks(state);
+  const same = (a: SiteBlock, b: SiteBlock) => {
+    const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+    return [...keys].every((key) => a[key as keyof SiteBlock] === b[key as keyof SiteBlock]);
+  };
+  const matches = blocks.map(() => -1);
+  const used = new Set<number>();
+  for (const [index, block] of blocks.entries()) {
+    const match = previous.findIndex((old, i) => !used.has(i) && same(old, block));
+    if (match >= 0) {
+      matches[index] = match;
+      used.add(match);
+    }
+  }
+  let nextId = state.nextId;
+  return {
+    blocks: blocks.map((block, index) => {
+      let match = matches[index];
+      if (match < 0 && !used.has(index) && previous[index]?.type === block.type) {
+        match = index;
+        used.add(match);
+      }
+      const old = state.blocks[match];
+      return { ...block, editorId: old?.editorId ?? nextId++, collapsed: old?.collapsed ?? false };
+    }),
+    nextId,
+  };
+}

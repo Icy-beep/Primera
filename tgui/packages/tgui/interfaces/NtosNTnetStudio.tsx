@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   Box,
   Button,
   Dropdown,
   Icon,
   Input,
+  Modal,
   NoticeBox,
   Section,
   Stack,
@@ -22,6 +23,7 @@ import {
   insertBlock,
   moveBlock,
   removeBlock,
+  reconcileEditorBlocks,
   serializeBlocks,
 } from './NtosNTnet/EditorState';
 import {
@@ -43,6 +45,10 @@ import { editFormattedCell, emptyCell, encodeFormattedGrid, type FormattedCell, 
 import { FormatToolbar, SelectableText, useFormatting } from './NtosNTnet/RichTextEditor';
 import { RichTextView } from './NtosNTnet/RichTextView';
 import { GridExportPanel, GridImportPanel, GridTransferButtons } from './NtosNTnet/GridTransferPanel';
+import { FreeEditor, type QuickFixHandle } from './NtosNTnet/FreeEditor';
+import { equalMarkupBlocks, type MarkupFailure, parseMarkup, serializeMarkup } from './NtosNTnet/Markup';
+import { getMarkupHint } from './NtosNTnet/MarkupHints';
+import { getQuickFixes, type QuickFix, quickFixPreview } from './NtosNTnet/QuickFix';
 
 type Data = {
   connected: BooleanLike;
@@ -363,23 +369,115 @@ function Feedback(props: { message?: string }) {
   return success ? <Box color="label" mb={0.5}>{message}</Box> : <NoticeBox danger>{message}</NoticeBox>;
 }
 
+function MarkupHintDialog(props: {
+  failure: MarkupFailure;
+  source: string;
+  onApply: (fix: QuickFix) => boolean;
+  onClose: () => void;
+  onJump: () => void;
+}) {
+  const { failure, source, onApply, onClose, onJump } = props;
+  const { error, line, diagnostic } = failure;
+  const hint = getMarkupHint(error);
+  const fixes = useMemo(() => getQuickFixes(source, failure), [source, failure]);
+  const [failed, setFailed] = useState(false);
+  const fragment = source.slice(diagnostic.from, Math.min(diagnostic.to, diagnostic.from + 240));
+  const column = diagnostic.from === 0 ? 1 : diagnostic.from - source.lastIndexOf('\n', diagnostic.from - 1);
+  const codeStyle = { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', userSelect: 'text', margin: '0.25em 0 0.75em' } as const;
+  return (
+    <Modal>
+      <Box style={{ width: '32rem', maxWidth: '80vw', maxHeight: '65vh', overflowY: 'auto', textAlign: 'left', overflowWrap: 'anywhere' }}>
+        <Section title="Как исправить?" buttons={<Button icon="times" tooltip="Закрыть" onClick={onClose} />}>
+          <Box bold>Строка {line}, столбец {column}: {error}</Box>
+          {fragment && <Box mt={0.5}>
+            <Box color="label">Проблемный фрагмент</Box>
+            <pre style={codeStyle}>{fragment}{diagnostic.to - diagnostic.from > fragment.length ? '…' : ''}</pre>
+          </Box>}
+          {diagnostic.detail && <Box mt={0.5} bold>{diagnostic.detail}</Box>}
+          <Box mt={1}>{hint.explanation}</Box>
+          {fixes.length > 0 && <Box mt={1}>
+            <Box bold>Быстрые исправления</Box>
+            {fixes.map((fix) => {
+              const preview = quickFixPreview(source, fix);
+              return <Box key={`${fix.from}:${fix.to}:${fix.replacement}`} mt={1}>
+                <Box bold>{fix.label}</Box>
+                <Box color="bad">До</Box>
+                <pre style={codeStyle}>{preview.before}</pre>
+                <Box color="good">После</Box>
+                <pre style={codeStyle}>{preview.after}</pre>
+                <Button icon="wrench" onClick={() => {
+                  if (!onApply(fix)) setFailed(true);
+                }}>Применить исправление</Button>
+              </Box>;
+            })}
+          </Box>}
+          {failed && <NoticeBox danger>Исправление не применено: текст изменился или нативное редактирование недоступно. Закройте подсказку и проверьте разметку вручную.</NoticeBox>}
+          {!fixes.length && <Box color="label" mt={0.5}>Безопасное точечное исправление не найдено.</Box>}
+          {hint.example && (
+            <Box mt={1}>
+              <Box color="bad" bold>Неправильно — пример</Box>
+              <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', userSelect: 'text', margin: '0.25em 0 0.75em' }}>{hint.example.incorrect}</pre>
+              <Box color="good" bold>Правильно — пример</Box>
+              <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', userSelect: 'text', margin: '0.25em 0 0.75em' }}>{hint.example.correct}</pre>
+            </Box>
+          )}
+          <Box color="label" mt={1}>Это подсказка. Текст страницы не изменяется автоматически.</Box>
+          <Box mt={1}>
+            <Button icon="arrow-right" onClick={onJump}>К строке {line}</Button>
+            <Button onClick={onClose}>Закрыть</Button>
+          </Box>
+        </Section>
+      </Box>
+    </Modal>
+  );
+}
+
 function SiteEditor(props: { site: SitePage; categories: string[]; feedback?: string }) {
   const { site, categories, feedback } = props;
   const { act } = useBackend<Data>();
   const [title, setTitle] = useState(site.title);
   const [category, setCategory] = useState(site.category);
   const [editor, setEditor] = useState(() => createEditorState(site.blocks || []));
-  const [preview, setPreview] = useState(false);
+  const [mode, setMode] = useState<'blocks' | 'free' | 'preview'>('blocks');
+  const [free, setFree] = useState<{ source: string; original: string } | null>(null);
+  const [discardMarkup, setDiscardMarkup] = useState(false);
+  const [modeError, setModeError] = useState(false);
+  const [jumpRequest, setJumpRequest] = useState(0);
+  const [hintFor, setHintFor] = useState<string | null>(null);
+  const quickFixRef = useRef<QuickFixHandle>(null);
   const [settings, setSettings] = useState(false);
   const [confirmation, setConfirmation] = useState<'delete' | 'exit' | null>(null);
   const [insertion, setInsertion] = useState<{ afterId: number | null } | null>(null);
-  const blocks = serializeBlocks(editor);
-  const dirty = title !== site.title || category !== site.category ||
-    JSON.stringify(blocks) !== JSON.stringify(site.blocks || []);
+  const [deleteBlockId, setDeleteBlockId] = useState<number | null>(null);
+  const parsed = useMemo(() => free && free.source !== free.original ? parseMarkup(free.source) : null, [free]);
+  const markupError = parsed && !parsed.ok ? `Строка ${parsed.line}: ${parsed.error}` : null;
+  const blocks = parsed?.ok ? parsed.blocks : serializeBlocks(editor);
+  const dirty = title !== site.title || category !== site.category || !!markupError ||
+    !equalMarkupBlocks(blocks, site.blocks || []);
+  const switchMode = (next: 'blocks' | 'free' | 'preview') => {
+    if (next === mode) return;
+    if (markupError && next !== 'free') {
+      setModeError(true);
+      return;
+    }
+    setModeError(false);
+    setDiscardMarkup(false);
+    setHintFor(null);
+    setDeleteBlockId(null);
+    if (next === 'blocks' && free) {
+      if (parsed?.ok) setEditor((old) => reconcileEditorBlocks(old, parsed.blocks));
+      setFree(null);
+      setInsertion(null);
+    } else if (next === 'free' && !free) {
+      const source = serializeMarkup(serializeBlocks(editor));
+      setFree({ source, original: source });
+    }
+    setMode(next);
+  };
   const identity = { address: site.address, id: site.id, revision: site.revision };
   const payload = { ...identity, title, category, blocks };
   const size = blocks.reduce((sum, block) => sum + blockLength(block), 0);
-  const invalid = !title.trim() || Array.from(title).length > 64 || size > 12000 ||
+  const invalid = !!markupError || !title.trim() || Array.from(title).length > 64 || size > 12000 ||
     blocks.some((block) => blockLength(block) > 1500 || !validFormat(block.text, block.format) || (block.type === 'table' && !validTable(block.text)));
   const full = blocks.length >= 40;
   const selectBlock = (type: BlockType, afterId: number | null) => {
@@ -443,8 +541,9 @@ function SiteEditor(props: { site: SitePage; categories: string[]; feedback?: st
           </Box>
         )}
         <Box mt={0.5}>
-          <Button icon="edit" selected={!preview} onClick={() => setPreview(false)}>Редактор</Button>
-          <Button icon="eye" selected={preview} onClick={() => setPreview(true)}>Предпросмотр</Button>
+          <Button icon="edit" selected={mode === 'blocks'} onClick={() => switchMode('blocks')}>Блоки</Button>
+          <Button icon="file-alt" selected={mode === 'free'} onClick={() => switchMode('free')}>Свободный</Button>
+          <Button icon="eye" selected={mode === 'preview'} onClick={() => switchMode('preview')}>Предпросмотр</Button>
           <Button
             icon="save"
             tooltip="Сохранить без публикации"
@@ -465,6 +564,29 @@ function SiteEditor(props: { site: SitePage; categories: string[]; feedback?: st
           {blocks.length}/40 блоков · {size}/12000 символов{dirty ? ' · Не сохранено' : ''}{invalid ? ' · Проверьте лимиты и название' : ''}
         </Box>
         <Feedback message={feedback} />
+        {markupError && (
+          <Box mt={0.5}>
+            <NoticeBox danger>
+              <Button color="transparent" icon="arrow-right" tooltip="Перейти к строке с ошибкой" style={{ whiteSpace: 'normal', overflowWrap: 'anywhere', maxWidth: '100%', textAlign: 'left' }} onClick={() => setJumpRequest((old) => old + 1)}>{markupError}</Button>
+              {modeError ? ' — исправьте разметку перед переключением.' : ''}
+              <Button icon="question-circle" onClick={() => setHintFor(markupError)}>Как исправить?</Button>
+              {parsed && !parsed.ok && parsed.diagnostic.edits.length > 0 && <Button icon="wrench" tooltip="Быстрые исправления" onClick={() => setHintFor(markupError)} />}
+            </NoticeBox>
+            {discardMarkup ? (
+              <>
+                <Box>Отбросить изменения свободного редактора и вернуться к последним блокам?</Box>
+                <Button color="bad" onClick={() => {
+                  setFree(null);
+                  setHintFor(null);
+                  setMode('blocks');
+                  setDiscardMarkup(false);
+                  setModeError(false);
+                }}>Отбросить</Button>
+                <Button onClick={() => setDiscardMarkup(false)}>Отмена</Button>
+              </>
+            ) : <Button icon="undo" onClick={() => setDiscardMarkup(true)}>Вернуться к блокам</Button>}
+          </Box>
+        )}
         {confirmation && (
           <Box mt={0.5}>
             <NoticeBox danger={confirmation === 'delete'}>
@@ -482,9 +604,20 @@ function SiteEditor(props: { site: SitePage; categories: string[]; feedback?: st
           </Box>
         )}
       </div>
-      {preview ? (
+      {free && (
+        <div style={{ display: mode === 'free' ? undefined : 'none' }}>
+          <FreeEditor quickFixRef={quickFixRef} value={free.source} errorLine={parsed && !parsed.ok ? parsed.line : undefined} jumpRequest={jumpRequest} onChange={(source) => {
+            setFree((old) => old ? { ...old, source } : old);
+            setHintFor(null);
+            setModeError(false);
+            setDiscardMarkup(false);
+          }} />
+        </div>
+      )}
+      {mode === 'preview' && (
         <SiteView title={title} category={category} owner={site.owner} blocks={blocks} />
-      ) : (
+      )}
+      {mode === 'blocks' && (
         <Box mt={1}>
           <Stack align="center">
             <Stack.Item grow><Box bold>Содержимое</Box></Stack.Item>
@@ -536,14 +669,20 @@ function SiteEditor(props: { site: SitePage; categories: string[]; feedback?: st
                       tooltip="Дублировать блок"
                       disabled={full}
                       onClick={() => setEditor((old) => duplicateBlock(old, block.editorId))} />
-                    <Button color="transparent" icon="trash" tooltip="Удалить блок" onClick={() => {
-                      setEditor((old) => removeBlock(old, block.editorId));
-                      if (insertion?.afterId === block.editorId) {
-                        setInsertion(null);
-                      }
-                    }} />
+                    <Button color="transparent" icon="trash" tooltip="Удалить блок" onClick={() => setDeleteBlockId(block.editorId)} />
                   </Stack.Item>
                 </Stack>
+                {deleteBlockId === block.editorId && (
+                  <Box mt={0.5}>
+                    Удалить блок?{' '}
+                    <Button color="bad" onClick={() => {
+                      setEditor((old) => removeBlock(old, block.editorId));
+                      if (insertion?.afterId === block.editorId) setInsertion(null);
+                      setDeleteBlockId(null);
+                    }}>Удалить</Button>
+                    <Button onClick={() => setDeleteBlockId(null)}>Отмена</Button>
+                  </Box>
+                )}
                 {!block.collapsed && (
                   <Box mt={0.5}>
                     <BlockEditor block={block} otherPageLength={size - blockLength(block)} onChange={(changes) => setEditor((old) => editBlock(old, block.editorId, changes))} />
@@ -554,6 +693,21 @@ function SiteEditor(props: { site: SitePage; categories: string[]; feedback?: st
             </div>
           ))}
         </Box>
+      )}
+      {markupError && hintFor === markupError && parsed && !parsed.ok && free && (
+        <MarkupHintDialog
+          failure={parsed}
+          source={free.source}
+          onApply={(fix) => {
+            if (!quickFixRef.current?.apply(fix)) return false;
+            setHintFor(null);
+            return true;
+          }}
+          onClose={() => setHintFor(null)}
+          onJump={() => {
+            setHintFor(null);
+            setJumpRequest((old) => old + 1);
+          }} />
       )}
     </div>
   );
