@@ -6,7 +6,7 @@ import { LineNumbers, useLineNumbers } from './LineNumbers';
 import { applyMarkupTool, markupTools } from './MarkupTools';
 import { applyQuickFix, mapQuickFixPosition, type QuickFix } from './QuickFix';
 
-export type QuickFixHandle = { apply: (fix: QuickFix) => boolean };
+export type QuickFixHandle = { apply: (fix: QuickFix) => boolean; replaceDocument: (source: string, next: string) => boolean };
 
 export function FreeEditor(props: { value: string; onChange: (value: string) => void; errorLine?: number; jumpRequest?: number; quickFixRef?: Ref<QuickFixHandle> }) {
   const { value, onChange, errorLine, jumpRequest } = props;
@@ -19,6 +19,30 @@ export function FreeEditor(props: { value: string; onChange: (value: string) => 
   const [toolError, setToolError] = useState(false);
 
   useImperativeHandle(props.quickFixRef, () => ({
+    replaceDocument(source, next) {
+      if (!area || area.value !== source || source !== value || next.length > MARKUP_LIMIT) return false;
+      if (source === next) return true;
+      const start = area.selectionStart;
+      const end = area.selectionEnd;
+      const direction = area.selectionDirection;
+      const scroll = area.scrollTop;
+      area.focus();
+      area.setSelectionRange(0, area.value.length);
+      try {
+        document.execCommand?.(next ? 'insertText' : 'delete', false, next);
+      } catch { /* do not replace value directly: preserve native undo */ }
+      if (area.value !== next) {
+        area.setSelectionRange(start, end, direction);
+        area.scrollTop = scroll;
+        return false;
+      }
+      onChange(next);
+      area.setSelectionRange(Math.min(start, next.length), Math.min(end, next.length), direction);
+      area.scrollTop = scroll;
+      setToolError(false);
+      setTooLarge(false);
+      return true;
+    },
     apply(fix) {
       if (!area || area.value !== value) return false;
       const next = applyQuickFix(area.value, fix);

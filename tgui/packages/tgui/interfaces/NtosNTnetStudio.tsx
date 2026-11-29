@@ -15,6 +15,7 @@ import type { BooleanLike } from 'tgui-core/react';
 import { useBackend } from '../backend';
 import { NtosWindow } from '../layouts';
 import {
+  applyImportedPage,
   collapseAll,
   createEditorState,
   duplicateBlock,
@@ -49,6 +50,7 @@ import { FreeEditor, type QuickFixHandle } from './NtosNTnet/FreeEditor';
 import { equalMarkupBlocks, type MarkupFailure, parseMarkup, serializeMarkup } from './NtosNTnet/Markup';
 import { getMarkupHint } from './NtosNTnet/MarkupHints';
 import { getQuickFixes, type QuickFix, quickFixPreview } from './NtosNTnet/QuickFix';
+import { PageTransferPanel } from './NtosNTnet/PageTransferPanel';
 
 type Data = {
   connected: BooleanLike;
@@ -446,6 +448,8 @@ function SiteEditor(props: { site: SitePage; categories: string[]; feedback?: st
   const [hintFor, setHintFor] = useState<string | null>(null);
   const quickFixRef = useRef<QuickFixHandle>(null);
   const [settings, setSettings] = useState(false);
+  const [pageTransfer, setPageTransfer] = useState(false);
+  const [importUndo, setImportUndo] = useState<{ editor: typeof editor; free: typeof free; blocks: SiteBlock[] } | null>(null);
   const [confirmation, setConfirmation] = useState<'delete' | 'exit' | null>(null);
   const [insertion, setInsertion] = useState<{ afterId: number | null } | null>(null);
   const [deleteBlockId, setDeleteBlockId] = useState<number | null>(null);
@@ -480,6 +484,28 @@ function SiteEditor(props: { site: SitePage; categories: string[]; feedback?: st
   const invalid = !!markupError || !title.trim() || Array.from(title).length > 64 || size > 12000 ||
     blocks.some((block) => blockLength(block) > 1500 || !validFormat(block.text, block.format) || (block.type === 'table' && !validTable(block.text)));
   const full = blocks.length >= 40;
+  const applyPageImport = (next: SiteBlock[], method: 'replace' | 'append') => {
+    const source = serializeMarkup(next);
+    // Free mode retains the original baseline and edits the existing textarea
+    // in one native operation, so Ctrl+Z can restore its earlier source.
+    if (mode === 'free' && free) {
+      if (!quickFixRef.current?.replaceDocument(free.source, source)) return false;
+      setImportUndo(null);
+    } else {
+      setImportUndo({ editor, free, blocks: next });
+      setEditor((old) => applyImportedPage(old, next, method, blocks.length));
+      setFree(null);
+    }
+    setPageTransfer(false);
+    setInsertion(null);
+    setDeleteBlockId(null);
+    setHintFor(null);
+    setModeError(false);
+    setDiscardMarkup(false);
+    return true;
+  };
+  const canUndoImport = mode !== 'free' && !!importUndo && !markupError && equalMarkupBlocks(blocks, importUndo.blocks);
+
   const selectBlock = (type: BlockType, afterId: number | null) => {
     setEditor((old) => insertBlock(old, newBlock(type), afterId));
     setInsertion(null);
@@ -544,6 +570,14 @@ function SiteEditor(props: { site: SitePage; categories: string[]; feedback?: st
           <Button icon="edit" selected={mode === 'blocks'} onClick={() => switchMode('blocks')}>Блоки</Button>
           <Button icon="file-alt" selected={mode === 'free'} onClick={() => switchMode('free')}>Свободный</Button>
           <Button icon="eye" selected={mode === 'preview'} onClick={() => switchMode('preview')}>Предпросмотр</Button>
+          <Button icon="exchange-alt" onClick={() => setPageTransfer(true)}>Импорт / экспорт</Button>
+          {canUndoImport && <Button icon="undo" onClick={() => {
+            if (!importUndo) return;
+            setEditor(importUndo.editor);
+            setFree(importUndo.free);
+            setMode(importUndo.free ? 'free' : 'blocks');
+            setImportUndo(null);
+          }}>Отменить импорт</Button>}
           <Button
             icon="save"
             tooltip="Сохранить без публикации"
@@ -694,6 +728,7 @@ function SiteEditor(props: { site: SitePage; categories: string[]; feedback?: st
           ))}
         </Box>
       )}
+      {pageTransfer && <PageTransferPanel blocks={blocks} markupError={markupError} title={title} category={category} owner={site.owner} onApply={applyPageImport} onClose={() => setPageTransfer(false)} />}
       {markupError && hintFor === markupError && parsed && !parsed.ok && free && (
         <MarkupHintDialog
           failure={parsed}

@@ -143,3 +143,15 @@ export function reconcileEditorBlocks(state: EditorState, blocks: SiteBlock[]): 
     nextId,
   };
 }
+
+// A replacement must mount fresh block editors (table/price row keys are
+// initialized on mount). Appending preserves the IDs and local UI state of
+// existing blocks. The caller validates the whole planned page first.
+export function applyImportedPage(state: EditorState, blocks: SiteBlock[], mode: 'replace' | 'append', previousCount: number): EditorState {
+  const prefix = mode === 'append' ? reconcileEditorBlocks(state, blocks.slice(0, previousCount)) : { blocks: [], nextId: state.nextId };
+  let nextId = prefix.nextId;
+  return {
+    blocks: [...prefix.blocks, ...blocks.slice(mode === 'append' ? previousCount : 0).map((block) => ({ ...block, editorId: nextId++, collapsed: false }))],
+    nextId,
+  };
+}

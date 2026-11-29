@@ -61,7 +61,7 @@ function oneTypo(a: string, b: string): boolean {
 export function parameterRepair(type: BlockType, argument: string, from: number, parameter: string): { range?: SourceRange; edits: DiagnosticEdit[] } {
   if (argument.length > 4096) return { edits: [] };
   const fields: { name: string; key: SourceRange; value?: SourceRange }[] = [];
-  const tokens = Array.from(argument.matchAll(/"(?:\\[\s\S]|[^"\\])*"|[{}\[\]:,]|[^\s{}\[\]:,"]+/g));
+  const tokens = Array.from(argument.matchAll(/"(?:\\[\s\S]|[^"\\])*"|[{}[\]:,]|[^\s{}[\]:,"]+/g));
   let depth = 0;
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i][0];
