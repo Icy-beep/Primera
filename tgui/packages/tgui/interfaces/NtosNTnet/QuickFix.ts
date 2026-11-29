@@ -78,12 +78,33 @@ export function mapQuickFixPosition(position: number, fix: DiagnosticEdit): numb
   return fix.from + Math.min(position - fix.from, fix.replacement.length);
 }
 
-export function quickFixPreview(source: string, edit: DiagnosticEdit) {
-  const from = Math.max(0, edit.from - 48);
-  const to = Math.min(source.length, edit.to + 48);
-  const before = source.slice(from, to);
-  const after = source.slice(from, edit.from) + edit.replacement + source.slice(edit.to, to);
-  const prefix = from ? '…' : '';
-  const suffix = to < source.length ? '…' : '';
-  return { before: prefix + before + suffix, after: prefix + after + suffix };
+// The exact touched lines are shown by default. Context is optional and
+// never truncates the actual replacement (including multi-line edits).
+export function quickFixPreview(source: string, edit: DiagnosticEdit, context = false) {
+  let from = edit.from === 0 ? 0 : source.lastIndexOf('\n', edit.from - 1) + 1;
+  let to = source.indexOf('\n', edit.to);
+  if (to < 0) to = source.length;
+  const lineStart = from;
+  const lineEnd = to;
+  if (context) {
+    if (from > 0) from = from === 1 ? 0 : source.lastIndexOf('\n', from - 2) + 1;
+    if (to < source.length) {
+      const next = source.indexOf('\n', to + 1);
+      to = next < 0 ? source.length : next;
+    }
+  } else {
+    from = Math.max(from, edit.from - 24);
+    to = Math.min(to, edit.to + 24);
+    // Avoid cutting an unchanged surrogate pair at a preview boundary.
+    const first = source.charCodeAt(from);
+    const last = source.charCodeAt(to - 1);
+    if (from > lineStart && first >= 0xdc00 && first <= 0xdfff) from--;
+    if (to < lineEnd && last >= 0xd800 && last <= 0xdbff) to++;
+  }
+  const prefix = !context && from > lineStart ? '…' : '';
+  const suffix = !context && to < lineEnd ? '…' : '';
+  return {
+    before: `${prefix}${source.slice(from, to)}${suffix}`,
+    after: `${prefix}${source.slice(from, edit.from)}${edit.replacement}${source.slice(edit.to, to)}${suffix}`,
+  };
 }

@@ -4,6 +4,8 @@ import type { BooleanLike } from 'tgui-core/react';
 
 import { useBackend } from '../backend';
 import { NtosWindow } from '../layouts';
+import { defaultExplorerPreferences, textSizes } from './NtosNTnet/ExplorerPreferences';
+import { useExplorerPreferences } from './NtosNTnet/useExplorerPreferences';
 import { SiteView, type SiteInfo, type SitePage } from './NtosNTnet/Shared';
 
 type Data = {
@@ -17,7 +19,15 @@ type Data = {
 };
 
 export function NtosNTnetExplorer() {
+  const { config } = useBackend<Data>();
+  const ckey = config.client?.ckey || '';
+  return <Explorer key={ckey} ckey={ckey} />;
+}
+
+function Explorer(props: { ckey: string }) {
   const { act, data } = useBackend<Data>();
+  const [preferences, setPreferences] = useExplorerPreferences(props.ckey);
+  const [settings, setSettings] = useState(false);
   const { connected, feedback, catalog = [], categories = [], address, canBack, page } = data;
   const [addressDraft, setAddressDraft] = useState<string | null>(null);
   const [search, setSearch] = useState('');
@@ -67,14 +77,25 @@ export function NtosNTnetExplorer() {
             <Stack.Item shrink={0}>
               <Button icon="sync" tooltip="Обновить страницу" disabled={!connected} onClick={() => navigate('web_refresh')} />
             </Stack.Item>
+            <Stack.Item shrink={0}>
+              <Button icon="cog" tooltip="Настройки отображения" selected={settings} onClick={() => setSettings(!settings)} />
+            </Stack.Item>
           </Stack>
         </Box>
+        {settings && <Box mb={1} style={{ padding: '0.5rem', backgroundColor: 'var(--color-section, transparent)' }}>
+          <Box bold>Настройки отображения</Box>
+          <Box mt={0.5}>Непрозрачность подложки: {preferences.opacity}%</Box>
+          <input type="range" aria-label="Непрозрачность подложки" min={0} max={100} step={5} value={preferences.opacity} onChange={(event) => setPreferences({ ...preferences, opacity: event.currentTarget.valueAsNumber })} style={{ width: '100%', accentColor: 'var(--color-primary)' }} />
+          <Box mt={0.5}>Размер текста</Box>
+          {(['small', 'normal', 'large'] as const).map((textSize) => <Button key={textSize} selected={preferences.textSize === textSize} onClick={() => setPreferences({ ...preferences, textSize })}>{{ small: 'Мелкий', normal: 'Обычный', large: 'Крупный' }[textSize]}</Button>)}
+          <Button icon="undo" onClick={() => setPreferences(defaultExplorerPreferences)}>Сбросить</Button>
+        </Box>}
         {!!feedback && <NoticeBox>{feedback}</NoticeBox>}
         {!connected ? (
           <NoticeBox danger>Нет подключения к NTnet.</NoticeBox>
         ) : address ? (
           page ? (
-            <SiteView title={page.title} category={page.category} owner={page.owner} blocks={page.blocks || []} />
+            <SiteView title={page.title} category={page.category} owner={page.owner} blocks={page.blocks || []} display={{ opacity: preferences.opacity, textScale: textSizes[preferences.textSize] }} />
           ) : (
             <NoticeBox danger>Сайт не найден или снят с публикации.</NoticeBox>
           )

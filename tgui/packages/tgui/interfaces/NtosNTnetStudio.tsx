@@ -5,7 +5,6 @@ import {
   Dropdown,
   Icon,
   Input,
-  Modal,
   NoticeBox,
   Section,
   Stack,
@@ -47,10 +46,12 @@ import { FormatToolbar, SelectableText, useFormatting } from './NtosNTnet/RichTe
 import { RichTextView } from './NtosNTnet/RichTextView';
 import { GridExportPanel, GridImportPanel, GridTransferButtons } from './NtosNTnet/GridTransferPanel';
 import { FreeEditor, type QuickFixHandle } from './NtosNTnet/FreeEditor';
-import { equalMarkupBlocks, type MarkupFailure, parseMarkup, serializeMarkup } from './NtosNTnet/Markup';
-import { getMarkupHint } from './NtosNTnet/MarkupHints';
-import { getQuickFixes, type QuickFix, quickFixPreview } from './NtosNTnet/QuickFix';
+import { equalMarkupBlocks, parseMarkup, serializeMarkup } from './NtosNTnet/Markup';
+import { MarkupHintDialog } from './NtosNTnet/MarkupHintDialog';
+import { revisionDecision, type RevisionSnapshot } from './NtosNTnet/StudioRevision';
 import { PageTransferPanel } from './NtosNTnet/PageTransferPanel';
+import type { SiteUploadStatus } from './NtosNTnet/SiteUpload';
+import { useSiteUpload } from './NtosNTnet/useSiteUpload';
 
 type Data = {
   connected: BooleanLike;
@@ -59,6 +60,7 @@ type Data = {
   sites: SiteInfo[];
   categories: string[];
   selected?: SitePage;
+  siteUpload?: SiteUploadStatus | null;
 };
 
 const blockTypes = Object.keys(blockLabels) as BlockType[];
@@ -360,83 +362,26 @@ function BlockPicker(props: { onSelect: (type: BlockType) => void; onCancel: () 
 
 function Feedback(props: { message?: string }) {
   const { message } = props;
-  if (!message || message === 'Сайт опубликован.' || message === 'Сайт снят с публикации.') {
+  if (!message) {
     return null;
   }
   const success = [
     'Сайт создан. Сохраните или опубликуйте содержимое.',
     'Сайт удалён.',
+    'Сайт опубликован.',
+    'Сайт снят с публикации.',
     'Черновик сохранён. Публичная версия не изменена.',
   ].includes(message);
   return success ? <Box color="label" mb={0.5}>{message}</Box> : <NoticeBox danger>{message}</NoticeBox>;
 }
 
-function MarkupHintDialog(props: {
-  failure: MarkupFailure;
-  source: string;
-  onApply: (fix: QuickFix) => boolean;
-  onClose: () => void;
-  onJump: () => void;
-}) {
-  const { failure, source, onApply, onClose, onJump } = props;
-  const { error, line, diagnostic } = failure;
-  const hint = getMarkupHint(error);
-  const fixes = useMemo(() => getQuickFixes(source, failure), [source, failure]);
-  const [failed, setFailed] = useState(false);
-  const fragment = source.slice(diagnostic.from, Math.min(diagnostic.to, diagnostic.from + 240));
-  const column = diagnostic.from === 0 ? 1 : diagnostic.from - source.lastIndexOf('\n', diagnostic.from - 1);
-  const codeStyle = { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', userSelect: 'text', margin: '0.25em 0 0.75em' } as const;
-  return (
-    <Modal>
-      <Box style={{ width: '32rem', maxWidth: '80vw', maxHeight: '65vh', overflowY: 'auto', textAlign: 'left', overflowWrap: 'anywhere' }}>
-        <Section title="Как исправить?" buttons={<Button icon="times" tooltip="Закрыть" onClick={onClose} />}>
-          <Box bold>Строка {line}, столбец {column}: {error}</Box>
-          {fragment && <Box mt={0.5}>
-            <Box color="label">Проблемный фрагмент</Box>
-            <pre style={codeStyle}>{fragment}{diagnostic.to - diagnostic.from > fragment.length ? '…' : ''}</pre>
-          </Box>}
-          {diagnostic.detail && <Box mt={0.5} bold>{diagnostic.detail}</Box>}
-          <Box mt={1}>{hint.explanation}</Box>
-          {fixes.length > 0 && <Box mt={1}>
-            <Box bold>Быстрые исправления</Box>
-            {fixes.map((fix) => {
-              const preview = quickFixPreview(source, fix);
-              return <Box key={`${fix.from}:${fix.to}:${fix.replacement}`} mt={1}>
-                <Box bold>{fix.label}</Box>
-                <Box color="bad">До</Box>
-                <pre style={codeStyle}>{preview.before}</pre>
-                <Box color="good">После</Box>
-                <pre style={codeStyle}>{preview.after}</pre>
-                <Button icon="wrench" onClick={() => {
-                  if (!onApply(fix)) setFailed(true);
-                }}>Применить исправление</Button>
-              </Box>;
-            })}
-          </Box>}
-          {failed && <NoticeBox danger>Исправление не применено: текст изменился или нативное редактирование недоступно. Закройте подсказку и проверьте разметку вручную.</NoticeBox>}
-          {!fixes.length && <Box color="label" mt={0.5}>Безопасное точечное исправление не найдено.</Box>}
-          {hint.example && (
-            <Box mt={1}>
-              <Box color="bad" bold>Неправильно — пример</Box>
-              <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', userSelect: 'text', margin: '0.25em 0 0.75em' }}>{hint.example.incorrect}</pre>
-              <Box color="good" bold>Правильно — пример</Box>
-              <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', userSelect: 'text', margin: '0.25em 0 0.75em' }}>{hint.example.correct}</pre>
-            </Box>
-          )}
-          <Box color="label" mt={1}>Это подсказка. Текст страницы не изменяется автоматически.</Box>
-          <Box mt={1}>
-            <Button icon="arrow-right" onClick={onJump}>К строке {line}</Button>
-            <Button onClick={onClose}>Закрыть</Button>
-          </Box>
-        </Section>
-      </Box>
-    </Modal>
-  );
-}
-
-function SiteEditor(props: { site: SitePage; categories: string[]; feedback?: string }) {
+function SiteEditor(props: { site: SitePage; categories: string[]; feedback?: string; siteUpload?: SiteUploadStatus | null }) {
   const { site, categories, feedback } = props;
   const { act } = useBackend<Data>();
+  const upload = useSiteUpload(act, props.siteUpload);
+  const [base, setBase] = useState(site);
+  const [seenRevision, setSeenRevision] = useState(site.revision);
+  const [submitted, setSubmitted] = useState<RevisionSnapshot | null>(null);
   const [title, setTitle] = useState(site.title);
   const [category, setCategory] = useState(site.category);
   const [editor, setEditor] = useState(() => createEditorState(site.blocks || []));
@@ -456,8 +401,36 @@ function SiteEditor(props: { site: SitePage; categories: string[]; feedback?: st
   const parsed = useMemo(() => free && free.source !== free.original ? parseMarkup(free.source) : null, [free]);
   const markupError = parsed && !parsed.ok ? `Строка ${parsed.line}: ${parsed.error}` : null;
   const blocks = parsed?.ok ? parsed.blocks : serializeBlocks(editor);
-  const dirty = title !== site.title || category !== site.category || !!markupError ||
-    !equalMarkupBlocks(blocks, site.blocks || []);
+  const dirty = title !== base.title || category !== base.category || !!markupError ||
+    !equalMarkupBlocks(blocks, base.blocks || []);
+  const conflict = base.revision !== site.revision;
+  const adoptServer = () => {
+    setTitle(site.title);
+    setCategory(site.category);
+    setEditor((old) => applyImportedPage(old, site.blocks || [], 'replace', 0));
+    const source = serializeMarkup(site.blocks || []);
+    setFree(free ? { source, original: source } : null);
+    setImportUndo(null);
+    setHintFor(null);
+    setInsertion(null);
+    setDeleteBlockId(null);
+    setModeError(false);
+    setDiscardMarkup(false);
+    setBase(site);
+    setSubmitted(null);
+  };
+  // The component is keyed by site ID, not revision. Process each new server
+  // revision once; keep the textarea mounted when the content is equivalent.
+  if (seenRevision !== site.revision) {
+    setSeenRevision(site.revision);
+    const decision = revisionDecision(base, { title, category, blocks, invalidMarkup: !!markupError }, site, submitted);
+    if (decision === 'adopt') adoptServer();
+    else if (decision === 'preserve') {
+      if (submitted && title === submitted.title && site.title === title.trim()) setTitle(site.title);
+      setBase(site);
+    }
+    setSubmitted(null);
+  }
   const switchMode = (next: 'blocks' | 'free' | 'preview') => {
     if (next === mode) return;
     if (markupError && next !== 'free') {
@@ -478,8 +451,13 @@ function SiteEditor(props: { site: SitePage; categories: string[]; feedback?: st
     }
     setMode(next);
   };
-  const identity = { address: site.address, id: site.id, revision: site.revision };
+  const identity = { address: site.address, id: site.id, revision: base.revision };
   const payload = { ...identity, title, category, blocks };
+  const submit = (action: 'site_save' | 'site_publish') => {
+    if (upload.upload(action, payload)) {
+      setSubmitted({ title, category, blocks, revision: base.revision });
+    }
+  };
   const size = blocks.reduce((sum, block) => sum + blockLength(block), 0);
   const invalid = !!markupError || !title.trim() || Array.from(title).length > 64 || size > 12000 ||
     blocks.some((block) => blockLength(block) > 1500 || !validFormat(block.text, block.format) || (block.type === 'table' && !validTable(block.text)));
@@ -529,13 +507,14 @@ function SiteEditor(props: { site: SitePage; categories: string[]; feedback?: st
     )
   );
   return (
-    <div style={{ minWidth: 0 }}>
-      <div style={{ position: 'sticky', top: 0, zIndex: 2, padding: '0.5rem', backgroundColor: 'var(--color-base, var(--color-section, transparent))' }}>
+    <div style={{ minWidth: 0, minHeight: '100%', display: 'flex', flexDirection: 'column' }}>
+      <div style={{ flex: '0 0 auto', position: mode === 'free' ? 'relative' : 'sticky', top: 0, zIndex: 2, padding: '0.5rem', backgroundColor: 'var(--color-base, var(--color-section, transparent))' }}>
         <Stack align="center" g={0.5}>
           <Stack.Item>
             <Button
               icon="arrow-left"
               tooltip="Мои сайты"
+              disabled={upload.busy}
               onClick={() => dirty ? setConfirmation('exit') : act('site_home')} />
           </Stack.Item>
           <Stack.Item grow minWidth="0px">
@@ -562,7 +541,7 @@ function SiteEditor(props: { site: SitePage; categories: string[]; feedback?: st
               selected={category}
               onSelected={(value) => setCategory(value)} />
             <Box mt={0.5}>
-              <Button icon="trash" color="transparent" onClick={() => setConfirmation('delete')}>Удалить сайт</Button>
+              <Button icon="trash" color="transparent" disabled={conflict || upload.busy} onClick={() => setConfirmation('delete')}>Удалить сайт</Button>
             </Box>
           </Box>
         )}
@@ -581,23 +560,36 @@ function SiteEditor(props: { site: SitePage; categories: string[]; feedback?: st
           <Button
             icon="save"
             tooltip="Сохранить без публикации"
-            disabled={invalid}
-            onClick={() => act('site_save', payload)}>Сохранить</Button>
+            disabled={invalid || conflict || upload.busy}
+            onClick={() => submit('site_save')}>Сохранить</Button>
           <Button
             icon="globe"
             color="good"
-            disabled={invalid}
-            onClick={() => act('site_publish', payload)}>Опубликовать</Button>
+            disabled={invalid || conflict || upload.busy}
+            onClick={() => submit('site_publish')}>Опубликовать</Button>
           {!!site.published && <Button
             icon="eye-slash"
             tooltip="Снять с публикации"
-            disabled={dirty}
-            onClick={() => act('site_unpublish', identity)} />}
+            disabled={dirty || conflict || upload.busy}
+            onClick={() => { upload.clearNotice(); act('site_unpublish', identity); }} />}
         </Box>
         <Box color={invalid ? 'bad' : 'label'} style={{ fontSize: '0.9em' }}>
-          {blocks.length}/40 блоков · {size}/12000 символов{dirty ? ' · Не сохранено' : ''}{invalid ? ' · Проверьте лимиты и название' : ''}
+          {markupError ? 'Исправьте ошибки разметки для расчёта содержимого.' : `${blocks.length}/40 блоков · ${size}/12000 символов`}{dirty ? ' · Не сохранено' : ''}{invalid && !markupError ? ' · Проверьте лимиты и название' : ''}
         </Box>
-        <Feedback message={feedback} />
+        <Feedback message={upload.busy || feedback === upload.error || (upload.message && !upload.error) ? undefined : feedback} />
+        {upload.busy && <NoticeBox>
+          {upload.committing ? 'Сервер проверяет документ…' : `Передача документа: ${upload.progress}`}
+          {!upload.committing && <Button ml={1} onClick={upload.cancel}>Отменить передачу</Button>}
+        </NoticeBox>}
+        {upload.error && <NoticeBox danger>{upload.error}</NoticeBox>}
+        {upload.message && <Box color="label">{upload.message}</Box>}
+        {conflict && <NoticeBox danger>
+          Серверный черновик изменился. Локальный текст сохранён; сохранение и публикация заблокированы до выбора.
+          <Box mt={0.5}>
+            <Button color="bad" disabled={upload.busy} onClick={adoptServer}>Отбросить локальное и загрузить серверное</Button>
+            <Button disabled={upload.busy} onClick={() => { setBase(site); setSubmitted(null); setConfirmation(null); }}>Оставить локальное для последующей замены</Button>
+          </Box>
+        </NoticeBox>}
         {markupError && (
           <Box mt={0.5}>
             <NoticeBox danger>
@@ -627,7 +619,9 @@ function SiteEditor(props: { site: SitePage; categories: string[]; feedback?: st
               {confirmation === 'delete' ? 'Удалить сайт, его черновик и опубликованную страницу навсегда?' : 'Выйти без сохранения изменений?'}
             </NoticeBox>
             <Button color="bad" onClick={() => {
+              if (upload.busy) return;
               if (confirmation === 'delete') {
+                if (conflict) return;
                 act('site_delete', identity);
               } else {
                 act('site_home');
@@ -639,7 +633,7 @@ function SiteEditor(props: { site: SitePage; categories: string[]; feedback?: st
         )}
       </div>
       {free && (
-        <div style={{ display: mode === 'free' ? undefined : 'none' }}>
+        <div style={{ display: mode === 'free' ? 'flex' : 'none', flexDirection: 'column', flex: '1 0 auto', minHeight: '14rem' }}>
           <FreeEditor quickFixRef={quickFixRef} value={free.source} errorLine={parsed && !parsed.ok ? parsed.line : undefined} jumpRequest={jumpRequest} onChange={(source) => {
             setFree((old) => old ? { ...old, source } : old);
             setHintFor(null);
@@ -810,10 +804,10 @@ export function NtosNTnetStudio() {
           <NoticeBox danger>Для управления сайтами требуется активный персонаж.</NoticeBox>
         ) : selected ? (
           <SiteEditor
-            key={`${selected.id}:${selected.revision}`}
+            key={selected.id}
             site={selected}
             categories={categories}
-            feedback={feedback} />
+            feedback={feedback} siteUpload={data.siteUpload} />
         ) : (
           <>
             <Feedback message={feedback} />

@@ -172,3 +172,63 @@
 		list("type" = "info", "text" = "Без заголовка", "infoTitle" = ""),
 	)
 	TEST_ASSERT_NOTNULL(SSmodular_computers.ntnet_site_snapshot("Орбита", "Заведения", valid_blocks), "Valid maximum-length format or optional title was rejected.")
+
+/// The upload buffer never exposes an incomplete document to the site validator.
+/datum/unit_test/ntnet_site_upload/Run()
+	var/datum/ntnet_site_upload/upload = new
+	var/list/blocks = list()
+	for(var/index in 1 to 8)
+		blocks += list(list("type" = "p", "text" = repeat_string(1500, "я"), "format" = repeat_string(1500, "f")))
+	var/list/document = list("title" = "Орбита", "category" = "Заведения", "blocks" = blocks)
+	var/source = json_encode(document)
+	var/list/parts = list()
+	// Split at Unicode character boundaries, as the client does.
+	for(var/index = 1; index <= length_char(source); index += 1000)
+		parts += copytext_char(source, index, index + 1000)
+	upload.count = length(parts)
+	TEST_ASSERT_NULL(upload.decode_document(), "An empty upload was decoded.")
+	for(var/index in 1 to length(parts))
+		TEST_ASSERT(upload.accept_part(index - 1, parts[index]), "Valid part was rejected.")
+		TEST_ASSERT(upload.accept_part(index - 1, parts[index]), "Identical duplicate was rejected.")
+		TEST_ASSERT_EQUAL(upload.next, index, "Duplicate advanced the upload.")
+		if(index < length(parts))
+			TEST_ASSERT_NULL(upload.decode_document(), "Incomplete document was decoded.")
+	var/list/decoded = upload.decode_document()
+	TEST_ASSERT_NOTNULL(decoded, "Complete long document was rejected.")
+	var/list/snapshot = SSmodular_computers.ntnet_site_snapshot(decoded["title"], decoded["category"], decoded["blocks"])
+	TEST_ASSERT_NOTNULL(snapshot, "Valid 12000-character page was rejected after upload.")
+	var/list/published = SSmodular_computers.ntnet_copy_site_snapshot(snapshot)
+	TEST_ASSERT_EQUAL(json_encode(published), json_encode(document), "Upload lost content or formatting.")
+	qdel(upload)
+
+/// Malformed, cancelled and excessive transfers cannot yield a writable document.
+/datum/unit_test/ntnet_site_upload_invalid/Run()
+	var/datum/ntnet_site_upload/upload = new
+	upload.count = 2
+	TEST_ASSERT(!upload.accept_part(1, "x"), "Out-of-order part was accepted.")
+	TEST_ASSERT_NULL(upload.decode_document(), "Out-of-order upload was decoded.")
+	qdel(upload)
+	upload = new
+	upload.count = 2
+	TEST_ASSERT(upload.accept_part(0, "x"), "Initial part was rejected.")
+	TEST_ASSERT(!upload.accept_part(0, "y"), "Conflicting duplicate was accepted.")
+	TEST_ASSERT_EQUAL(length(upload.parts), 0, "Rejected transfer retained its buffer.")
+	qdel(upload)
+	upload = new
+	upload.count = 1
+	TEST_ASSERT(!upload.accept_part(0, repeat_string(8193, "x")), "Oversized part was accepted.")
+	qdel(upload)
+	upload = new
+	upload.count = 64
+	for(var/index in 0 to 14)
+		TEST_ASSERT(upload.accept_part(index, repeat_string(8192, "x")), "Valid-size part was rejected.")
+	TEST_ASSERT(!upload.accept_part(15, repeat_string(8192, "x")), "Total byte limit was not enforced.")
+	qdel(upload)
+	upload = new
+	upload.count = 1
+	TEST_ASSERT(upload.accept_part(0, "not JSON"), "Staging failed before JSON validation.")
+	TEST_ASSERT_NULL(upload.decode_document(), "Malformed JSON was decoded.")
+	upload.fail("Cancelled")
+	TEST_ASSERT_NULL(upload.decode_document(), "Cancelled transfer was decoded.")
+	TEST_ASSERT_EQUAL(length(upload.parts), 0, "Cancelled transfer retained its buffer.")
+	qdel(upload)

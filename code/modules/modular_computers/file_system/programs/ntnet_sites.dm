@@ -4,6 +4,10 @@
 #define NTNET_SITE_BLOCK_LIMIT 40
 #define NTNET_SITE_BLOCK_LENGTH 1500
 #define NTNET_SITE_CONTENT_LENGTH 12000
+#define NTNET_SITE_UPLOAD_MAX_PARTS 64
+#define NTNET_SITE_UPLOAD_MAX_PART_BYTES 8192
+#define NTNET_SITE_UPLOAD_MAX_BYTES 128000
+#define NTNET_SITE_UPLOAD_TIMEOUT (120 SECONDS)
 
 /datum/ntnet_site
 	/// Unique within the round, even if an address is reused.
@@ -268,6 +272,64 @@
 			feedback = null
 			return TRUE
 
+/// A bounded, private staging buffer. Nothing is written to a site until commit.
+/datum/ntnet_site_upload
+	var/id
+	var/datum/weakref/user_ref
+	var/datum/weakref/window_ref
+	var/operation
+	var/address
+	var/site_id
+	var/revision
+	var/count
+	var/next = 0
+	var/bytes = 0
+	var/deadline
+	var/state = "receiving"
+	var/error
+	var/list/parts = list()
+
+/datum/ntnet_site_upload/proc/fail(message)
+	state = "error"
+	error = message
+	parts.Cut()
+	bytes = 0
+
+/datum/ntnet_site_upload/proc/accept_part(index, part)
+	if(state != "receiving")
+		return FALSE
+	if(!isnum(index) || index != round(index) || index < 0 || index >= count || !istext(part) || !length(part) || length(part) > NTNET_SITE_UPLOAD_MAX_PART_BYTES)
+		fail("Некорректная часть документа NTnet.")
+		return FALSE
+	if(index < next)
+		// An identical duplicate is harmless; a conflicting duplicate is not.
+		if(parts[index + 1] == part)
+			return TRUE
+		fail("Повторная часть документа отличается от полученной.")
+		return FALSE
+	if(index != next || bytes + length(part) > NTNET_SITE_UPLOAD_MAX_BYTES)
+		fail("Нарушен порядок частей или превышен лимит передачи NTnet.")
+		return FALSE
+	parts += part
+	bytes += length(part)
+	next++
+	return TRUE
+
+/datum/ntnet_site_upload/proc/decode_document()
+	if(state != "receiving" || next != count || length(parts) != count)
+		return null
+	var/list/document
+	try
+		document = json_decode(jointext(parts, ""))
+	catch
+		return null
+	if(!islist(document) || length(document) != 3 || !istext(document["title"]) || !istext(document["category"]) || !islist(document["blocks"]))
+		return null
+	return document
+
+/datum/ntnet_site_upload/proc/status_data()
+	return list("id" = id, "next" = next, "state" = state, "error" = error)
+
 /datum/computer_file/program/ntnet_web/studio
 	filename = "ntnet_studio"
 	filedesc = "NTnet Studio"
@@ -277,12 +339,99 @@
 	tgui_id = "NtosNTnetStudio"
 	program_icon = FA_ICON_EDIT
 	var/selected_address
+	var/datum/ntnet_site_upload/site_upload
+
+/datum/computer_file/program/ntnet_web/studio/Destroy()
+	QDEL_NULL(site_upload)
+	return ..()
+
+/datum/computer_file/program/ntnet_web/studio/proc/expire_site_upload(upload_id)
+	if(site_upload?.id == upload_id && site_upload.state == "receiving" && world.time >= site_upload.deadline)
+		site_upload.fail("Истекло время передачи документа NTnet.")
+
+/datum/computer_file/program/ntnet_web/studio/proc/check_site_upload(mob/living/user)
+	var/datum/ntnet_site/site = SSmodular_computers.ntnet_sites[site_upload.address]
+	if(!site || !site.is_owner(user) || site.id != site_upload.site_id || selected_address != site_upload.address)
+		site_upload.fail("Сайт недоступен. Передача отменена.")
+		return FALSE
+	if(site.revision != site_upload.revision)
+		site_upload.fail("Версия изменилась во время передачи. Локальный документ не сохранён.")
+		return FALSE
+	return TRUE
+
+/datum/computer_file/program/ntnet_web/studio/proc/receive_site_upload(action, list/params, datum/tgui/ui, mob/living/user)
+	var/upload_id = params["upload_id"]
+	var/static/regex/upload_id_pattern = regex(@"^[a-z0-9-]{1,64}$")
+	if(!istext(upload_id) || length(upload_id) > 64 || !upload_id_pattern.Find(upload_id))
+		return TRUE
+	if(site_upload)
+		expire_site_upload(site_upload.id)
+	if(action == "site_upload_begin")
+		if(site_upload?.id == upload_id)
+			return TRUE // Do not restart or replay an existing transaction.
+		if(site_upload?.state == "receiving" && site_upload.window_ref.resolve() && site_upload.window_ref.resolve() != ui)
+			feedback = "На этом устройстве уже передаётся документ."
+			return TRUE
+		QDEL_NULL(site_upload)
+		site_upload = new /datum/ntnet_site_upload
+		site_upload.id = upload_id
+		site_upload.user_ref = WEAKREF(user)
+		site_upload.window_ref = WEAKREF(ui)
+		site_upload.operation = params["operation"]
+		site_upload.address = SSmodular_computers.ntnet_site_address(params["address"])
+		site_upload.site_id = params["id"]
+		site_upload.revision = params["revision"]
+		site_upload.count = params["count"]
+		var/count = site_upload.count
+		if(!istext(site_upload.operation) || !(site_upload.operation in list("site_save", "site_publish")) || !site_upload.address || !isnum(site_upload.site_id) || !isnum(site_upload.revision) || !isnum(count) || count != round(count) || count < 1 || count > NTNET_SITE_UPLOAD_MAX_PARTS)
+			site_upload.fail("Некорректные параметры передачи NTnet.")
+			return TRUE
+		if(!check_site_upload(user))
+			return TRUE
+		feedback = null
+		site_upload.deadline = world.time + NTNET_SITE_UPLOAD_TIMEOUT
+		addtimer(CALLBACK(src, PROC_REF(expire_site_upload), upload_id), NTNET_SITE_UPLOAD_TIMEOUT)
+		return TRUE
+	if(site_upload?.id != upload_id || site_upload.user_ref.resolve() != user || site_upload.window_ref.resolve() != ui || site_upload.state != "receiving")
+		return TRUE
+	if(action == "site_upload_cancel")
+		site_upload.fail("Передача отменена.")
+		return TRUE
+	if(!check_site_upload(user))
+		return TRUE
+	if(action == "site_upload_part")
+		site_upload.accept_part(params["index"], params["part"])
+		return TRUE
+	if(action != "site_upload_commit")
+		return TRUE
+	var/list/document = site_upload.decode_document()
+	if(!document)
+		site_upload.fail("Документ получен не полностью или содержит некорректный JSON.")
+		return TRUE
+	document["address"] = site_upload.address
+	document["id"] = site_upload.site_id
+	document["revision"] = site_upload.revision
+	// Use the original save/publish path, including all validation and cooldowns.
+	perform_site_action(site_upload.operation, document, user)
+	var/datum/ntnet_site/site = SSmodular_computers.ntnet_sites[site_upload.address]
+	if(site?.id == site_upload.site_id && site.revision == site_upload.revision + 1)
+		site_upload.state = "complete"
+		site_upload.parts.Cut()
+		site_upload.bytes = 0
+	else
+		site_upload.fail(feedback ? feedback : "Сервер отклонил документ NTnet.")
+	return TRUE
 
 /datum/computer_file/program/ntnet_web/studio/ui_data(mob/user)
 	var/list/data = list("connected" = !!connected(), "feedback" = feedback, "sites" = list(), "categories" = SSmodular_computers.ntnet_site_categories(), "authenticated" = FALSE, "selected" = null)
 	if(!connected() || !isliving(user) || !user.client || !user.mind || user.mind.current != user)
 		return data
 	data["authenticated"] = TRUE
+	if(site_upload && site_upload.user_ref.resolve() == user)
+		expire_site_upload(site_upload.id)
+		data["siteUpload"] = site_upload.status_data()
+	else
+		data["siteUpload"] = null
 	var/list/owned = list()
 	for(var/address in SSmodular_computers.ntnet_sites)
 		var/datum/ntnet_site/site = SSmodular_computers.ntnet_sites[address]
@@ -303,6 +452,11 @@
 	var/mob/living/user = ui.user
 	if(!isliving(user) || !user.client || !user.mind || user.mind.current != user)
 		return
+	if(action in list("site_upload_begin", "site_upload_part", "site_upload_commit", "site_upload_cancel"))
+		return receive_site_upload(action, params, ui, user)
+	return perform_site_action(action, params, user)
+
+/datum/computer_file/program/ntnet_web/studio/proc/perform_site_action(action, list/params, mob/living/user)
 	if(action == "site_create")
 		feedback = SSmodular_computers.ntnet_create_site(user, params["address"], params["title"], params["category"])
 		if(!feedback)
@@ -375,3 +529,8 @@
 #undef NTNET_SITE_BLOCK_LIMIT
 #undef NTNET_SITE_BLOCK_LENGTH
 #undef NTNET_SITE_CONTENT_LENGTH
+
+#undef NTNET_SITE_UPLOAD_MAX_PARTS
+#undef NTNET_SITE_UPLOAD_MAX_PART_BYTES
+#undef NTNET_SITE_UPLOAD_MAX_BYTES
+#undef NTNET_SITE_UPLOAD_TIMEOUT

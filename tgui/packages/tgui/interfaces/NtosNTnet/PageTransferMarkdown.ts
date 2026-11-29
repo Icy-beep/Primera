@@ -99,7 +99,18 @@ export function importMarkdown(source: string, discord: boolean, warn: Warning):
           const lines: Rich[] = [];
           for (const item of token.items || []) {
             const children = blocksOf(item.tokens || [], depth + 1);
-            if (children.length !== 1 || children[0]?.type !== 'p' || children[0]?.text.includes('\n')) {
+            if (children.some((child) => child.type === 'list')) {
+              warn('Сложный или вложенный список упрощён; вложенные пункты перенесены в общий список.');
+              if (children.some((child) => child.type !== 'p' && child.type !== 'list')) warn('Другие блоки внутри вложенного списка представлены читаемым текстом.');
+              if (item.task) warn('Состояние задачи сохранено как текст.');
+              const prefix = rich(item.task ? item.checked ? '[x] ' : '[ ] ' : '');
+              for (const [index, child] of children.entries()) {
+                // The nested list is already flattened and has no literal
+                // markers. Preserve the Unicode mask instead of its raw MD.
+                const value = child.type === 'hr' ? rich('---') : child;
+                lines.push(index === 0 ? joinRich([prefix, value]) : value);
+              }
+            } else if (children.length !== 1 || children[0]?.type !== 'p' || children[0]?.text.includes('\n')) {
               warn('Сложный или вложенный список упрощён; содержимое сохранено обычным текстом.');
               // Keep complex items literally rather than silently dropping nested tables or formatting.
               lines.push(rich(item.raw?.trimEnd().replace(/^(?:[-+*]|\d+[.)])\s+/, '') || item.text || ''));

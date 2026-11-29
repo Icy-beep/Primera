@@ -101,7 +101,7 @@ export function FreeEditor(props: { value: string; onChange: (value: string) => 
   }
 
   return (
-    <Box mt={1}>
+    <Box mt={1} style={{ display: 'flex', flexDirection: 'column', flex: '1 0 auto', minHeight: 0 }}>
       <Box mb={0.5}>
         <span onMouseDown={(event) => event.preventDefault()}>
           {markupTools.filter((tool) => !tool.extra || more).map((tool) => (
@@ -122,7 +122,7 @@ export function FreeEditor(props: { value: string; onChange: (value: string) => 
       )}
       {toolError && <NoticeBox>Выберите текст блока, а не его служебную разметку. Для сложных параметров можно использовать синтаксис вручную.</NoticeBox>}
       {tooLarge && <NoticeBox danger>Превышен лимит исходной разметки. Текст не был обрезан.</NoticeBox>}
-      <div style={{ position: 'relative', paddingLeft: '4.5em' }}>
+      <div style={{ position: 'relative', paddingLeft: '4.5em', display: 'flex', flex: '1 0 12rem', minHeight: '12rem' }}>
         <textarea
           ref={setArea}
           aria-label="Свободный редактор NTnet"
@@ -142,7 +142,7 @@ export function FreeEditor(props: { value: string; onChange: (value: string) => 
           placeholder="Начните писать страницу…"
           style={{
             display: 'block', boxSizing: 'border-box', width: '100%',
-            height: 'max(16rem, 55vh)', minHeight: '12rem', resize: 'vertical',
+            flex: '1 1 auto', minHeight: '12rem', resize: 'none',
             overflow: 'auto', padding: '0.65rem', fontFamily: 'monospace',
             fontSize: '1em', lineHeight: 1.5, whiteSpace: 'pre-wrap', overflowWrap: 'break-word', wordBreak: 'normal', color: 'var(--color-text, inherit)',
             backgroundColor: 'var(--color-input, var(--color-base, var(--color-section, transparent)))',
@@ -154,7 +154,7 @@ export function FreeEditor(props: { value: string; onChange: (value: string) => 
         </div>
         <LineNumbers layout={layout} errorLine={errorLine} />
       </div>
-      <Box color="label" mt={0.25}>{value.length}/{MARKUP_LIMIT} символов исходной разметки</Box>
+      {value.length >= MARKUP_LIMIT * 0.9 && <Box color={value.length >= MARKUP_LIMIT ? 'bad' : 'label'} mt={0.25}>{value.length}/{MARKUP_LIMIT} символов исходной разметки</Box>}
     </Box>
   );
 }

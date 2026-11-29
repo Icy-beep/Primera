@@ -46,16 +46,21 @@ export function SiteView(props: {
   category: string;
   owner: string;
   blocks: SiteBlock[];
+  display?: { opacity: number; textScale: number };
 }) {
-  const { title, category, owner, blocks } = props;
+  const { title, category, owner, blocks, display } = props;
+  const surface = display?.opacity ? `hsl(from var(--color-base) h s l / ${display.opacity / 100})` : undefined;
   return (
     <article
       style={{
         ...wrapping,
         width: '100%',
+        boxSizing: 'border-box',
         padding: '0.85rem 1rem 1rem',
         backgroundColor: 'var(--color-section, transparent)',
-        fontSize: '1.1em',
+        // Only the background layer is tinted; text and child blocks stay opaque.
+        backgroundImage: surface ? `linear-gradient(${surface}, ${surface})` : undefined,
+        fontSize: display ? `${1.1 * display.textScale}em` : '1.1em',
         fontWeight: 400,
         lineHeight: 1.5,
       }}>
