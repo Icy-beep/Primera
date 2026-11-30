@@ -35,3 +35,42 @@
 	targetturf.ChangeTurf(oldturftype)
 	return ..()
 
+/datum/unit_test/borg_chassis_skins/Run()
+	var/mob/living/silicon/robot/borg = allocate(__IMPLIED_TYPE__)
+	borg.add_faction(ROLE_SYNDICATE)
+	borg.model.transform_to(/obj/item/robot_model/saboteur, forced = TRUE, transform = FALSE)
+	var/datum/action/choose_borg_skin/choice = locate() in borg.actions
+	TEST_ASSERT_NOTNULL(choice, "A preset saboteur should be able to choose its chassis skin after spawning.")
+	var/list/skins = borg.model.get_preset_skins()
+	TEST_ASSERT("Синдикат (фем)" in skins, "The Syndicate chassis should be offered to Syndicate borgs.")
+	TEST_ASSERT(!("Ниндзя (фем)" in skins), "A Syndicate borg should not receive the ninja chassis.")
+	borg.remove_faction(ROLE_SYNDICATE)
+	TEST_ASSERT(!length(borg.model.get_preset_skins()), "The saboteur module alone should not unlock a faction's chassis.")
+	borg.add_faction(ROLE_NINJA)
+	skins = borg.model.get_preset_skins()
+	TEST_ASSERT(!("Синдикат (фем)" in skins), "A hijacked borg should not receive the Syndicate chassis.")
+	var/list/ninja_skin = skins["Ниндзя (фем)"]
+	TEST_ASSERT_NOTNULL(ninja_skin, "A ninja-controlled saboteur should be offered the ninja chassis.")
+	borg.model.apply_skin(ninja_skin)
+	borg.icon = ninja_skin[SKIN_ICON]
+	borg.hat_offset = ninja_skin[SKIN_HAT_OFFSET]
+
+	var/obj/item/borg_chameleon/projector = locate() in borg.model.modules
+	TEST_ASSERT_NOTNULL(projector, "The saboteur should have a chameleon projector.")
+	TEST_ASSERT(choice.IsAvailable(), "The skin choice should be available before projection.")
+	projector.activate(borg)
+	TEST_ASSERT(!choice.IsAvailable(), "A disguised borg should not be able to change its chassis.")
+	TEST_ASSERT_EQUAL(borg.icon_state, "engineer", "The projector should display the engineering disguise.")
+	TEST_ASSERT_EQUAL(borg.icon, initial(borg.icon), "The disguise should use the standard engineering sprites.")
+	TEST_ASSERT_EQUAL(borg.hat_offset["north"][2], -4, "The disguised borg should wear hats at the standard engineer's head height.")
+	projector.deactivate(borg)
+	TEST_ASSERT_EQUAL(borg.icon_state, "ninja_f", "Removing the disguise should restore the selected ninja chassis.")
+	TEST_ASSERT_EQUAL(borg.icon, ninja_skin[SKIN_ICON], "Removing the disguise should restore the selected sprite file.")
+	TEST_ASSERT_EQUAL(borg.hat_offset, ninja_skin[SKIN_HAT_OFFSET], "Removing the disguise should restore the selected hat position.")
+
+	borg.model.transform_to(/obj/item/robot_model/security, forced = TRUE, transform = FALSE)
+	TEST_ASSERT(QDELETED(choice), "Removing a chassis should remove its outstanding skin choice.")
+	TEST_ASSERT_EQUAL(borg.icon, initial(borg.icon), "Installing a stock chassis should reset the sprite file.")
+	choice = locate() in borg.actions
+	TEST_ASSERT_NOTNULL(choice, "A preset security borg should still be able to select a security skin.")
+

@@ -22,6 +22,8 @@
 	var/model_select_icon = "nomod"
 	///Produces the icon for the borg and, if no special_light_key is set, the lights
 	var/cyborg_base_icon = "robot"
+	/// Sprite file selected for this chassis. Falls back to the robot's original icon.
+	var/cyborg_icon
 	///If we want specific lights, use this instead of copying lights in the dmi
 	var/special_light_key
 	///Holds all the usable modules (tools)
@@ -240,6 +242,7 @@
 		return
 	cyborg.drop_all_held_items()
 	cyborg.model = new_model
+	cyborg.icon = new_model.cyborg_icon || initial(cyborg.icon)
 	cyborg.update_module_innate()
 	new_model.rebuild_modules()
 	cyborg.radio.recalculateChannels()
@@ -249,6 +252,7 @@
 	cyborg.diag_hud_set_borgcell()
 	cyborg.diag_hud_set_aishell()
 	log_silicon("CYBORG: [key_name(cyborg)] has transformed into the [new_model] model.")
+	new_model.offer_preset_skin_choice(forced)
 
 	if(transform)
 		INVOKE_ASYNC(new_model, PROC_REF(do_transform_animation))
@@ -260,29 +264,10 @@
 		robot.balloon_alert(robot, "can't transform right now!")
 		return FALSE
 	if(islist(borg_skins) && !forced)
-		var/mob/living/silicon/robot/cyborg = loc
-		var/list/reskin_icons = list()
-		for(var/skin in borg_skins)
-			var/list/details = borg_skins[skin]
-			reskin_icons[skin] = image(icon = details[SKIN_ICON] || 'icons/mob/silicon/robots.dmi', icon_state = details[SKIN_ICON_STATE])
-		var/borg_skin = show_radial_menu(cyborg, cyborg, reskin_icons, custom_check = CALLBACK(src, PROC_REF(check_menu), cyborg, old_model), radius = 38, require_near = TRUE)
-		if(!borg_skin)
+		var/skin = select_skin(borg_skins, old_model)
+		if(!skin)
 			return FALSE
-		var/list/details = borg_skins[borg_skin]
-		if(!isnull(details[SKIN_ICON_STATE]))
-			cyborg_base_icon = details[SKIN_ICON_STATE]
-		if(!isnull(details[SKIN_ICON]))
-			cyborg.icon = details[SKIN_ICON]
-		if(!isnull(details[SKIN_PIXEL_X]))
-			cyborg.base_pixel_x = details[SKIN_PIXEL_X]
-		if(!isnull(details[SKIN_PIXEL_Y]))
-			cyborg.base_pixel_z = details[SKIN_PIXEL_Y]
-		if(!isnull(details[SKIN_LIGHT_KEY]))
-			special_light_key = details[SKIN_LIGHT_KEY]
-		if(!isnull(details[SKIN_HAT_OFFSET]))
-			hat_offset = details[SKIN_HAT_OFFSET]
-		if(!isnull(details[SKIN_TRAITS]))
-			model_traits += details[SKIN_TRAITS]
+		apply_skin(borg_skins[skin])
 	for(var/i in old_model.added_modules)
 		added_modules += i
 		old_model.added_modules -= i
@@ -343,12 +328,13 @@
  *
  * Arguments:
  * * user The cyborg mob interacting with the menu
- * * old_model The old cyborg's model
+ * * old_model The model that must remain installed while choosing
+ * * player The client that opened the menu
  */
-/obj/item/robot_model/proc/check_menu(mob/living/silicon/robot/user, obj/item/robot_model/old_model)
-	if(!istype(user))
+/obj/item/robot_model/proc/check_menu(mob/living/silicon/robot/user, obj/item/robot_model/old_model, client/player)
+	if(QDELETED(user) || QDELETED(old_model) || !player || user.client != player)
 		return FALSE
-	if(user.incapacitated)
+	if(user.incapacitated || HAS_TRAIT(user, TRAIT_NO_TRANSFORM))
 		return FALSE
 	if(user.model != old_model)
 		return FALSE

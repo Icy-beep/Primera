@@ -1,4 +1,6 @@
 #define CYBORG_ICON 'modular_bandastation/borgs/icons/robots.dmi'
+#define HUMANOID_BORG_ICON 'modular_bandastation/borgs/icons/humanoid_borgs.dmi'
+#define HUMANOID_HAT_OFFSET(height) list("north" = list(0, height), "south" = list(0, height), "east" = list(2, height), "west" = list(-2, height))
 
 ///ENGINEERING
 /obj/item/robot_model/engineering
@@ -18,7 +20,16 @@
 		"Qualified Doctor" = list(SKIN_ICON_STATE = "qualified_doctor", SKIN_ICON = CYBORG_ICON, SKIN_HAT_OFFSET = list("north" = list(0, 3), "south" = list(0, 3), "east" = list(1, 3), "west" = list(-1, 3))),
 		"СhiefDoctor" = list(SKIN_ICON_STATE = "chiefbot", SKIN_ICON = CYBORG_ICON, SKIN_HAT_OFFSET = list("north" = list(0, 3), "south" = list(0, 3), "east" = list(-1, 3), "west" = list(1, 3))),
 		"Droid" = list(SKIN_ICON = CYBORG_ICON, SKIN_ICON_STATE = "droid", SKIN_HAT_OFFSET = list("north" = list(0, 4), "south" = list(0, 4), "east" = list(0, 4), "west" = list(0, 4))),
-		"MedBot" = list(SKIN_ICON_STATE = "medbot", SKIN_ICON = CYBORG_ICON, SKIN_HAT_OFFSET = list("north" = list(0, -1), "south" = list(0, -1), "east" = list(0, -1), "west" = list(0, -1)))
+		"MedBot" = list(SKIN_ICON_STATE = "medbot", SKIN_ICON = CYBORG_ICON, SKIN_HAT_OFFSET = list("north" = list(0, -1), "south" = list(0, -1), "east" = list(0, -1), "west" = list(0, -1))),
+		"Медик (фем)" = list(SKIN_ICON_STATE = "medical_f", SKIN_ICON = HUMANOID_BORG_ICON, SKIN_HAT_OFFSET = HUMANOID_HAT_OFFSET(15)),
+	)
+
+///SECURITY
+/obj/item/robot_model/security
+	borg_skins = list(
+		"Стандартный" = list(SKIN_ICON_STATE = "sec"),
+		"СБ (фем)" = list(SKIN_ICON_STATE = "security_f", SKIN_ICON = HUMANOID_BORG_ICON, SKIN_HAT_OFFSET = HUMANOID_HAT_OFFSET(15)),
+		"СБ (мейл)" = list(SKIN_ICON_STATE = "security_m", SKIN_ICON = HUMANOID_BORG_ICON, SKIN_HAT_OFFSET = HUMANOID_HAT_OFFSET(16)),
 	)
 
 ///JANITOR
@@ -60,3 +71,95 @@
 		"ARACHNE" = list(SKIN_ICON_STATE = "arachne_service", SKIN_ICON = CYBORG_ICON),
 		"Handy" = list(SKIN_ICON_STATE = "handy-service", SKIN_ICON = CYBORG_ICON, SKIN_HAT_OFFSET = INFINITY)
 	)
+
+/// Returns the skin name picked for the new or already installed chassis.
+/obj/item/robot_model/proc/select_skin(list/skins, obj/item/robot_model/installed_model)
+	var/list/previews = list()
+	for(var/skin in skins)
+		var/list/details = skins[skin]
+		var/image/preview = image(icon = details[SKIN_ICON] || initial(robot.icon), icon_state = details[SKIN_ICON_STATE])
+		if(details[SKIN_ICON] == HUMANOID_BORG_ICON)
+			preview.overlays += image(icon = HUMANOID_BORG_ICON, icon_state = "[details[SKIN_ICON_STATE]]_e")
+			// Fit the 32x64 chassis into a 32x32 radial button.
+			preview.transform = matrix().Scale(0.625)
+			preview.pixel_y = -11
+		previews[skin] = preview
+	return show_radial_menu(robot, robot, previews, custom_check = CALLBACK(src, PROC_REF(check_menu), robot, installed_model, robot.client), radius = 38, require_near = TRUE, tooltips = TRUE)
+
+/obj/item/robot_model/proc/apply_skin(list/details)
+	if(!isnull(details[SKIN_ICON_STATE]))
+		cyborg_base_icon = details[SKIN_ICON_STATE]
+	cyborg_icon = details[SKIN_ICON]
+	if(!isnull(details[SKIN_PIXEL_X]))
+		robot.base_pixel_x = details[SKIN_PIXEL_X]
+	if(!isnull(details[SKIN_PIXEL_Y]))
+		robot.base_pixel_z = details[SKIN_PIXEL_Y]
+	if(!isnull(details[SKIN_LIGHT_KEY]))
+		special_light_key = details[SKIN_LIGHT_KEY]
+	if(!isnull(details[SKIN_HAT_OFFSET]))
+		hat_offset = details[SKIN_HAT_OFFSET]
+	if(!isnull(details[SKIN_TRAITS]))
+		model_traits += details[SKIN_TRAITS]
+
+/// Preconfigured borgs may have no player yet. Offer the cosmetic choice on the installed chassis.
+/obj/item/robot_model/proc/offer_preset_skin_choice(forced)
+	if((borg_skins && !forced) || !length(get_preset_skins()))
+		return
+	var/datum/action/choose_borg_skin/action = new(src)
+	action.Grant(robot)
+
+/obj/item/robot_model/proc/get_preset_skins()
+	switch(type)
+		if(/obj/item/robot_model/medical, /obj/item/robot_model/security)
+			return borg_skins
+		if(/obj/item/robot_model/syndicate, /obj/item/robot_model/syndicate_medical, /obj/item/robot_model/saboteur)
+			var/list/skins = list("Стандартный" = list(SKIN_ICON_STATE = initial(cyborg_base_icon)))
+			if(robot.has_faction(ROLE_NINJA))
+				skins["Ниндзя (фем)"] = list(SKIN_ICON_STATE = "ninja_f", SKIN_ICON = HUMANOID_BORG_ICON, SKIN_HAT_OFFSET = HUMANOID_HAT_OFFSET(15))
+			else if(robot.has_faction(ROLE_SYNDICATE))
+				skins["Синдикат (фем)"] = list(SKIN_ICON_STATE = "syndicate_f", SKIN_ICON = HUMANOID_BORG_ICON, SKIN_HAT_OFFSET = HUMANOID_HAT_OFFSET(15))
+			else
+				return
+			return skins
+
+/datum/action/choose_borg_skin
+	name = "Выбрать облик"
+	desc = "Один раз выбрать внешность этого корпуса."
+	button_icon = 'icons/hud/screen_cyborg.dmi'
+	button_icon_state = "nomod"
+	check_flags = AB_CHECK_CONSCIOUS | AB_CHECK_INCAPACITATED
+	can_be_shared = FALSE
+
+/datum/action/choose_borg_skin/IsAvailable(feedback = FALSE)
+	. = ..()
+	if(!.)
+		return FALSE
+	var/obj/item/robot_model/model = target
+	if(model?.robot != owner || model.robot.model != model || HAS_TRAIT(owner, TRAIT_NO_TRANSFORM))
+		return FALSE
+	var/obj/item/borg_chameleon/projector = locate() in model.modules
+	if(projector?.active)
+		if(feedback)
+			owner.balloon_alert(owner, "сначала отключите маскировку")
+		return FALSE
+	return TRUE
+
+/datum/action/choose_borg_skin/Trigger(mob/clicker, trigger_flags)
+	if(!..())
+		return FALSE
+	var/obj/item/robot_model/model = target
+	var/skin = model.select_skin(model.get_preset_skins(), model)
+	if(!skin || QDELETED(src) || !IsAvailable())
+		return FALSE
+	var/list/skins = model.get_preset_skins()
+	if(!(skin in skins))
+		return FALSE
+	model.apply_skin(skins[skin])
+	model.robot.icon = model.cyborg_icon || initial(model.robot.icon)
+	model.robot.hat_offset = model.hat_offset
+	model.robot.update_icons()
+	qdel(src)
+	return TRUE
+
+#undef HUMANOID_HAT_OFFSET
+#undef HUMANOID_BORG_ICON
