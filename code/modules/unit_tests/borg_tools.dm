@@ -82,7 +82,7 @@
 	var/mob/living/silicon/robot/borg = allocate(__IMPLIED_TYPE__)
 	var/list/station_models = list(
 		/obj/item/robot_model/engineering = list("engineering_f", "engineering_m"),
-		/obj/item/robot_model/janitor = list("janitor_f", "janitor_m"),
+		/obj/item/robot_model/janitor = list(),
 		/obj/item/robot_model/medical = list("medical_f", "medical_m"),
 		/obj/item/robot_model/peacekeeper = list("peacekeeper_f", "peacekeeper_m"),
 		/obj/item/robot_model/security = list("security_f", "security_m"),
