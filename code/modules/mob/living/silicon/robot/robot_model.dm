@@ -499,7 +499,6 @@
 	desc = "Trade speed and water for a clean floor."
 	button_icon = 'icons/mob/actions/actions_silicon.dmi'
 	button_icon_state = "activate_wash"
-	var/static/datum/callback/allow_buffer_activate
 	var/block_buffer_change	= FALSE
 	var/buffer_on = FALSE
 	///The bucket we draw water from
@@ -508,11 +507,6 @@
 	var/datum/looping_sound/wash/wash_audio
 	///Toggle cooldown to prevent sound spam
 	COOLDOWN_DECLARE(toggle_cooldown)
-
-/datum/action/toggle_buffer/New(Target)
-	if(!allow_buffer_activate)
-		allow_buffer_activate = CALLBACK(src, PROC_REF(allow_buffer_activate))
-	return ..()
 
 /datum/action/toggle_buffer/Destroy()
 	if(buffer_on)
@@ -562,7 +556,7 @@
 			var/z_offset = base_z + rand(-1, 1)
 			animate(pixel_w = w_offset, pixel_z = z_offset, time = 0.1 SECONDS)
 
-		if(!do_after(robot_owner, 4 SECONDS, interaction_key = "auto_wash_toggle", extra_checks = allow_buffer_activate))
+		if(!do_after(robot_owner, 4 SECONDS, interaction_key = "auto_wash_toggle", extra_checks = CALLBACK(src, PROC_REF(allow_buffer_activate))))
 			wash_audio.stop() // Coward
 			animate(robot_owner, pixel_w = base_w, pixel_z = base_z, time = 0.1 SECONDS)
 			return FALSE
