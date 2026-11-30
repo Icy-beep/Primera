@@ -43,12 +43,16 @@
 	TEST_ASSERT_NOTNULL(choice, "A preset saboteur should be able to choose its chassis skin after spawning.")
 	var/list/skins = borg.model.get_preset_skins()
 	TEST_ASSERT("Синдикат (фем)" in skins, "The Syndicate chassis should be offered to Syndicate borgs.")
+	TEST_ASSERT("Синдикат (мейл)" in skins, "The male Syndicate chassis should be offered to Syndicate borgs.")
 	TEST_ASSERT(!("Ниндзя (фем)" in skins), "A Syndicate borg should not receive the ninja chassis.")
+	TEST_ASSERT(!("Ниндзя (мейл)" in skins), "A Syndicate borg should not receive the male ninja chassis.")
 	borg.remove_faction(ROLE_SYNDICATE)
 	TEST_ASSERT(!length(borg.model.get_preset_skins()), "The saboteur module alone should not unlock a faction's chassis.")
 	borg.add_faction(ROLE_NINJA)
 	skins = borg.model.get_preset_skins()
 	TEST_ASSERT(!("Синдикат (фем)" in skins), "A hijacked borg should not receive the Syndicate chassis.")
+	TEST_ASSERT(!("Синдикат (мейл)" in skins), "A hijacked borg should not receive the male Syndicate chassis.")
+	TEST_ASSERT("Ниндзя (мейл)" in skins, "A hijacked borg should be offered the male ninja chassis.")
 	var/list/ninja_skin = skins["Ниндзя (фем)"]
 	TEST_ASSERT_NOTNULL(ninja_skin, "A ninja-controlled saboteur should be offered the ninja chassis.")
 	borg.model.apply_skin(ninja_skin)
@@ -73,4 +77,36 @@
 	TEST_ASSERT_EQUAL(borg.icon, initial(borg.icon), "Installing a stock chassis should reset the sprite file.")
 	choice = locate() in borg.actions
 	TEST_ASSERT_NOTNULL(choice, "A preset security borg should still be able to select a security skin.")
+
+/datum/unit_test/station_borg_chassis_skins/Run()
+	var/mob/living/silicon/robot/borg = allocate(__IMPLIED_TYPE__)
+	var/list/station_models = list(
+		/obj/item/robot_model/engineering = list("engineering_f", "engineering_m"),
+		/obj/item/robot_model/janitor = list("janitor_f", "janitor_m"),
+		/obj/item/robot_model/medical = list("medical_f", "medical_m"),
+		/obj/item/robot_model/peacekeeper = list("peacekeeper_f", "peacekeeper_m"),
+		/obj/item/robot_model/security = list("security_f", "security_m"),
+		/obj/item/robot_model/service = list("service_f", "service_m"),
+		/obj/item/robot_model/miner = list("miner_f", "miner_m", "cargo_f", "cargo_m"),
+	)
+	for(var/model_type in station_models)
+		borg.model.transform_to(model_type, forced = TRUE, transform = FALSE)
+		var/datum/action/choose_borg_skin/choice = locate() in borg.actions
+		TEST_ASSERT_NOTNULL(choice, "A preset [model_type] should offer the same chassis choices as a player-selected model.")
+		var/list/skins = borg.model.get_preset_skins()
+		var/list/humanoid_states = list()
+		for(var/label in skins)
+			var/list/details = skins[label]
+			if(details[SKIN_ICON] == 'modular_bandastation/borgs/icons/humanoid_borgs.dmi')
+				humanoid_states += details[SKIN_ICON_STATE]
+		TEST_ASSERT_EQUAL(length(humanoid_states), length(station_models[model_type]), "[model_type] offers the wrong number of humanoid chassis.")
+		TEST_ASSERT(!length(station_models[model_type] - humanoid_states), "[model_type] lacks an expected humanoid chassis.")
+
+	var/obj/item/robot_model/miner/miner = borg.model
+	var/list/mining_skins = miner.get_preset_skins()
+	miner.apply_skin(mining_skins["Lavaland"])
+	miner.apply_skin(mining_skins["Карго (фем)"])
+	TEST_ASSERT_NULL(miner.special_light_key, "The cargo chassis should use its own eye and lamp states after switching from a Lavaland skin.")
+	miner.apply_skin(mining_skins["Lavaland"])
+	TEST_ASSERT_EQUAL(miner.hat_offset["north"][2], 0, "Switching back to the standard miner should restore its original hat height.")
 

@@ -1,6 +1,7 @@
 #define CYBORG_ICON 'modular_bandastation/borgs/icons/robots.dmi'
 #define HUMANOID_BORG_ICON 'modular_bandastation/borgs/icons/humanoid_borgs.dmi'
 #define HUMANOID_HAT_OFFSET(height) list("north" = list(0, height), "south" = list(0, height), "east" = list(2, height), "west" = list(-2, height))
+#define HUMANOID_BORG_SKIN(state, height) list(SKIN_ICON_STATE = state, SKIN_ICON = HUMANOID_BORG_ICON, SKIN_HAT_OFFSET = HUMANOID_HAT_OFFSET(height))
 
 ///ENGINEERING
 /obj/item/robot_model/engineering
@@ -10,7 +11,9 @@
 		"Сhiefmate" = list(SKIN_ICON_STATE = "chiefmate", SKIN_LIGHT_KEY = "engineer", SKIN_ICON = CYBORG_ICON),
 		"Can" = list(SKIN_ICON_STATE = "caneng", SKIN_ICON = CYBORG_ICON, SKIN_HAT_OFFSET = list("north" = list(0, 3), "south" = list(0, 3), "east" = list(0, 3), "west" = list(0, 3))),
 		"Spider" = list(SKIN_ICON_STATE = "spidereng", SKIN_ICON = CYBORG_ICON),
-		"EngBot" = list(SKIN_ICON_STATE = "engbot", SKIN_ICON = CYBORG_ICON, SKIN_HAT_OFFSET = list("north" = list(0, -1), "south" = list(0, -1), "east" = list(0, -1), "west" = list(0, -1)))
+		"EngBot" = list(SKIN_ICON_STATE = "engbot", SKIN_ICON = CYBORG_ICON, SKIN_HAT_OFFSET = list("north" = list(0, -1), "south" = list(0, -1), "east" = list(0, -1), "west" = list(0, -1))),
+		"Инженер (фем)" = HUMANOID_BORG_SKIN("engineering_f", 15),
+		"Инженер (мейл)" = HUMANOID_BORG_SKIN("engineering_m", 16),
 	)
 
 ///MEDICAL
@@ -21,15 +24,16 @@
 		"СhiefDoctor" = list(SKIN_ICON_STATE = "chiefbot", SKIN_ICON = CYBORG_ICON, SKIN_HAT_OFFSET = list("north" = list(0, 3), "south" = list(0, 3), "east" = list(-1, 3), "west" = list(1, 3))),
 		"Droid" = list(SKIN_ICON = CYBORG_ICON, SKIN_ICON_STATE = "droid", SKIN_HAT_OFFSET = list("north" = list(0, 4), "south" = list(0, 4), "east" = list(0, 4), "west" = list(0, 4))),
 		"MedBot" = list(SKIN_ICON_STATE = "medbot", SKIN_ICON = CYBORG_ICON, SKIN_HAT_OFFSET = list("north" = list(0, -1), "south" = list(0, -1), "east" = list(0, -1), "west" = list(0, -1))),
-		"Медик (фем)" = list(SKIN_ICON_STATE = "medical_f", SKIN_ICON = HUMANOID_BORG_ICON, SKIN_HAT_OFFSET = HUMANOID_HAT_OFFSET(15)),
+		"Медик (фем)" = HUMANOID_BORG_SKIN("medical_f", 15),
+		"Медик (мейл)" = HUMANOID_BORG_SKIN("medical_m", 16),
 	)
 
 ///SECURITY
 /obj/item/robot_model/security
 	borg_skins = list(
 		"Стандартный" = list(SKIN_ICON_STATE = "sec"),
-		"СБ (фем)" = list(SKIN_ICON_STATE = "security_f", SKIN_ICON = HUMANOID_BORG_ICON, SKIN_HAT_OFFSET = HUMANOID_HAT_OFFSET(15)),
-		"СБ (мейл)" = list(SKIN_ICON_STATE = "security_m", SKIN_ICON = HUMANOID_BORG_ICON, SKIN_HAT_OFFSET = HUMANOID_HAT_OFFSET(16)),
+		"СБ (фем)" = HUMANOID_BORG_SKIN("security_f", 15),
+		"СБ (мейл)" = HUMANOID_BORG_SKIN("security_m", 16),
 	)
 
 ///JANITOR
@@ -38,7 +42,9 @@
 		"Mopgearrex" = list(SKIN_ICON_STATE = "janitor", SKIN_ICON = CYBORG_ICON, SKIN_HAT_OFFSET = list("north" = list(0, -1), "south" = list(0, -1), "east" = list(-4, -1), "west" = list(4, -1))),
 		"Can" = list(SKIN_ICON_STATE = "canjan", SKIN_ICON = CYBORG_ICON, SKIN_HAT_OFFSET = list("north" = list(0, 3), "south" = list(0, 3), "east" = list(0, 3), "west" = list(0, 3))),
 		"Spider" = list(SKIN_ICON_STATE = "spiderjan", SKIN_ICON = CYBORG_ICON),
-		"JanBot" = list(SKIN_ICON_STATE = "janbot", SKIN_ICON = CYBORG_ICON, SKIN_HAT_OFFSET = list("north" = list(0, -1), "south" = list(0, -1), "east" = list(0, -1), "west" = list(0, -1)))
+		"JanBot" = list(SKIN_ICON_STATE = "janbot", SKIN_ICON = CYBORG_ICON, SKIN_HAT_OFFSET = list("north" = list(0, -1), "south" = list(0, -1), "east" = list(0, -1), "west" = list(0, -1))),
+		"Уборщик (фем)" = HUMANOID_BORG_SKIN("janitor_f", 15),
+		"Уборщик (мейл)" = HUMANOID_BORG_SKIN("janitor_m", 16),
 	)
 
 ///PEACEKEEPER
@@ -46,7 +52,9 @@
 	borg_skins = list(
 		"Peaceborg" = list(SKIN_ICON_STATE = "peace", SKIN_ICON = CYBORG_ICON),
 		"Spider" = list(SKIN_ICON_STATE = "whitespider", SKIN_ICON = CYBORG_ICON),
-		"PeaceBot" = list(SKIN_ICON_STATE = "peacebot", SKIN_ICON = CYBORG_ICON, SKIN_HAT_OFFSET = list("north" = list(0, -1), "south" = list(0, -1), "east" = list(0, -1), "west" = list(0, -1)))
+		"PeaceBot" = list(SKIN_ICON_STATE = "peacebot", SKIN_ICON = CYBORG_ICON, SKIN_HAT_OFFSET = list("north" = list(0, -1), "south" = list(0, -1), "east" = list(0, -1), "west" = list(0, -1))),
+		"Миротворец (фем)" = HUMANOID_BORG_SKIN("peacekeeper_f", 15),
+		"Миротворец (мейл)" = HUMANOID_BORG_SKIN("peacekeeper_m", 16),
 	)
 
 ///MINING
@@ -56,7 +64,11 @@
 		"Lavaland" = list(SKIN_ICON_STATE = "miner", SKIN_ICON = CYBORG_ICON, SKIN_LIGHT_KEY = "miner"),
 		"Asteroid" = list(SKIN_ICON_STATE = "minerOLD", SKIN_ICON = CYBORG_ICON, SKIN_LIGHT_KEY = "miner"),
 		"Spider Miner" = list(SKIN_ICON_STATE = "spidermin", SKIN_ICON = CYBORG_ICON),
-		"Can" = list(SKIN_ICON_STATE = "canmin", SKIN_ICON = CYBORG_ICON, SKIN_HAT_OFFSET = list("north" = list(0, 3), "south" = list(0, 3), "east" = list(0, 3), "west" = list(0, 3)))
+		"Can" = list(SKIN_ICON_STATE = "canmin", SKIN_ICON = CYBORG_ICON, SKIN_HAT_OFFSET = list("north" = list(0, 3), "south" = list(0, 3), "east" = list(0, 3), "west" = list(0, 3))),
+		"Шахтёр (фем)" = HUMANOID_BORG_SKIN("miner_f", 15),
+		"Шахтёр (мейл)" = HUMANOID_BORG_SKIN("miner_m", 16),
+		"Карго (фем)" = HUMANOID_BORG_SKIN("cargo_f", 15),
+		"Карго (мейл)" = HUMANOID_BORG_SKIN("cargo_m", 16),
 	)
 
 ///SERVICE
@@ -69,7 +81,9 @@
 		"Tophat" = list(SKIN_ICON_STATE = "tophat", SKIN_ICON = CYBORG_ICON, SKIN_HAT_OFFSET = INFINITY),
 		"Kent" = list(SKIN_ICON_STATE = "kent", SKIN_ICON = CYBORG_ICON, SKIN_LIGHT_KEY = "medical", SKIN_HAT_OFFSET = list("north" = list(0, 3), "south" = list(0, 3), "east" = list(0, 3), "west" = list(0, 3))),
 		"ARACHNE" = list(SKIN_ICON_STATE = "arachne_service", SKIN_ICON = CYBORG_ICON),
-		"Handy" = list(SKIN_ICON_STATE = "handy-service", SKIN_ICON = CYBORG_ICON, SKIN_HAT_OFFSET = INFINITY)
+		"Handy" = list(SKIN_ICON_STATE = "handy-service", SKIN_ICON = CYBORG_ICON, SKIN_HAT_OFFSET = INFINITY),
+		"Сервис (фем)" = HUMANOID_BORG_SKIN("service_f", 15),
+		"Сервис (мейл)" = HUMANOID_BORG_SKIN("service_m", 16),
 	)
 
 /// Returns the skin name picked for the new or already installed chassis.
@@ -87,17 +101,12 @@
 	return show_radial_menu(robot, robot, previews, custom_check = CALLBACK(src, PROC_REF(check_menu), robot, installed_model, robot.client), radius = 38, require_near = TRUE, tooltips = TRUE)
 
 /obj/item/robot_model/proc/apply_skin(list/details)
-	if(!isnull(details[SKIN_ICON_STATE]))
-		cyborg_base_icon = details[SKIN_ICON_STATE]
+	cyborg_base_icon = isnull(details[SKIN_ICON_STATE]) ? initial(cyborg_base_icon) : details[SKIN_ICON_STATE]
 	cyborg_icon = details[SKIN_ICON]
-	if(!isnull(details[SKIN_PIXEL_X]))
-		robot.base_pixel_x = details[SKIN_PIXEL_X]
-	if(!isnull(details[SKIN_PIXEL_Y]))
-		robot.base_pixel_z = details[SKIN_PIXEL_Y]
-	if(!isnull(details[SKIN_LIGHT_KEY]))
-		special_light_key = details[SKIN_LIGHT_KEY]
-	if(!isnull(details[SKIN_HAT_OFFSET]))
-		hat_offset = details[SKIN_HAT_OFFSET]
+	robot.base_pixel_x = isnull(details[SKIN_PIXEL_X]) ? initial(robot.base_pixel_x) : details[SKIN_PIXEL_X]
+	robot.base_pixel_z = isnull(details[SKIN_PIXEL_Y]) ? initial(robot.base_pixel_z) : details[SKIN_PIXEL_Y]
+	special_light_key = isnull(details[SKIN_LIGHT_KEY]) ? initial(special_light_key) : details[SKIN_LIGHT_KEY]
+	hat_offset = isnull(details[SKIN_HAT_OFFSET]) ? initial(hat_offset) : details[SKIN_HAT_OFFSET]
 	if(!isnull(details[SKIN_TRAITS]))
 		model_traits += details[SKIN_TRAITS]
 
@@ -109,15 +118,17 @@
 	action.Grant(robot)
 
 /obj/item/robot_model/proc/get_preset_skins()
+	if(length(borg_skins))
+		return borg_skins
 	switch(type)
-		if(/obj/item/robot_model/medical, /obj/item/robot_model/security)
-			return borg_skins
 		if(/obj/item/robot_model/syndicate, /obj/item/robot_model/syndicate_medical, /obj/item/robot_model/saboteur)
 			var/list/skins = list("Стандартный" = list(SKIN_ICON_STATE = initial(cyborg_base_icon)))
 			if(robot.has_faction(ROLE_NINJA))
-				skins["Ниндзя (фем)"] = list(SKIN_ICON_STATE = "ninja_f", SKIN_ICON = HUMANOID_BORG_ICON, SKIN_HAT_OFFSET = HUMANOID_HAT_OFFSET(15))
+				skins["Ниндзя (фем)"] = HUMANOID_BORG_SKIN("ninja_f", 15)
+				skins["Ниндзя (мейл)"] = HUMANOID_BORG_SKIN("ninja_m", 16)
 			else if(robot.has_faction(ROLE_SYNDICATE))
-				skins["Синдикат (фем)"] = list(SKIN_ICON_STATE = "syndicate_f", SKIN_ICON = HUMANOID_BORG_ICON, SKIN_HAT_OFFSET = HUMANOID_HAT_OFFSET(15))
+				skins["Синдикат (фем)"] = HUMANOID_BORG_SKIN("syndicate_f", 15)
+				skins["Синдикат (мейл)"] = HUMANOID_BORG_SKIN("syndicate_m", 16)
 			else
 				return
 			return skins
@@ -162,4 +173,5 @@
 	return TRUE
 
 #undef HUMANOID_HAT_OFFSET
+#undef HUMANOID_BORG_SKIN
 #undef HUMANOID_BORG_ICON
