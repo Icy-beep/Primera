@@ -310,6 +310,7 @@
 		/obj/item/ammo_box/magazine/m50 = 1,
 		/obj/item/clothing/under/rank/centcom/formal = 1,
 		/obj/item/clothing/head/beret/cent_intern = 1,
+		/obj/item/gift/centcom_junior_officer = 1,
 	)
 	implants = list(/obj/item/implant/mindshield)
 
