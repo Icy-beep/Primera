@@ -108,5 +108,6 @@
 	miner.apply_skin(mining_skins["Карго (фем)"])
 	TEST_ASSERT_NULL(miner.special_light_key, "The cargo chassis should use its own eye and lamp states after switching from a Lavaland skin.")
 	miner.apply_skin(mining_skins["Lavaland"])
+	TEST_ASSERT(islist(miner.hat_offset) && islist(miner.hat_offset["north"]), "The stock miner hat position must contain directional coordinates.")
 	TEST_ASSERT_EQUAL(miner.hat_offset["north"][2], 0, "Switching back to the standard miner should restore its original hat height.")
 

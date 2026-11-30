@@ -50,6 +50,8 @@
 	var/canDispose = FALSE
 	///The pixel offset of the hat. List of "north" "south" "east" "west" x, y offsets
 	var/list/hat_offset = list("north" = list(0, -3), "south" = list(0, -3), "east" = list(4, -3), "west" = list(-4, -3))
+	/// The stock hat offsets of this model, before a skin replaces them.
+	var/list/default_hat_offset
 	///The offsets of a person riding the borg of this model.
 	/// Format like list("north" = list(x, y, layer), ...)
 	/// Leave null to use defaults
@@ -59,6 +61,7 @@
 
 /obj/item/robot_model/Initialize(mapload)
 	. = ..()
+	default_hat_offset = hat_offset
 	robot = loc
 	if(!istype(robot))
 		stack_trace("Robot model ([src]) initialized outside of a robot at [AREACOORD(robot)]! \

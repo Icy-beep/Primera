@@ -106,7 +106,7 @@
 	robot.base_pixel_x = isnull(details[SKIN_PIXEL_X]) ? initial(robot.base_pixel_x) : details[SKIN_PIXEL_X]
 	robot.base_pixel_z = isnull(details[SKIN_PIXEL_Y]) ? initial(robot.base_pixel_z) : details[SKIN_PIXEL_Y]
 	special_light_key = isnull(details[SKIN_LIGHT_KEY]) ? initial(special_light_key) : details[SKIN_LIGHT_KEY]
-	hat_offset = isnull(details[SKIN_HAT_OFFSET]) ? initial(hat_offset) : details[SKIN_HAT_OFFSET]
+	hat_offset = isnull(details[SKIN_HAT_OFFSET]) ? default_hat_offset : details[SKIN_HAT_OFFSET]
 	if(!isnull(details[SKIN_TRAITS]))
 		model_traits += details[SKIN_TRAITS]
 
