@@ -82,7 +82,3 @@ The six Liar ability cues in `sound/melee/` were assembled from Fullonibus's Lia
 # Legacy display revolvers
 
 The `anaconda` and `rsh12` sprites in `icons/ranged/ballistic.dmi`, and the added revolver states in `icons/ranged/inhands/ballistic/{lefthand,righthand}.dmi`, were imported from [BandaStation #2756](https://github.com/ss220club/BandaStation/pull/2756), commit `f1089abd748be433a1ebc8cb826673c86f4a29e9` by Ingakem. The source PR is the asset provenance; these resources follow BandaStation's CC BY-SA 3.0 asset license.
-
-# Junior officer's presentation rapier
-
-The `junior_officer_rapier` item and in-hand sprites recolour the hilt of `centcom_sabre` from [BandaStation #842](https://github.com/ss220club/BandaStation/pull/842), contributed by konushi.
