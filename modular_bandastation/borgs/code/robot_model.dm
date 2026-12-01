@@ -1,7 +1,11 @@
 #define CYBORG_ICON 'modular_bandastation/borgs/icons/robots.dmi'
 #define HUMANOID_BORG_ICON 'modular_bandastation/borgs/icons/humanoid_borgs.dmi'
 #define HUMANOID_HAT_OFFSET(height) list("north" = list(0, height), "south" = list(0, height), "east" = list(2, height), "west" = list(-2, height))
-#define HUMANOID_BORG_SKIN(state, height) list(SKIN_ICON_STATE = state, SKIN_ICON = HUMANOID_BORG_ICON, SKIN_HAT_OFFSET = HUMANOID_HAT_OFFSET(height))
+#define HUMANOID_BORG_SKIN(state, height) list(SKIN_ICON_STATE = state, SKIN_ICON = HUMANOID_BORG_ICON, SKIN_HAT_OFFSET = HUMANOID_HAT_OFFSET(height), SKIN_DONATOR_LEVEL = DONATOR_TIER_3)
+
+/obj/item/robot_model
+	/// Minimum subscription tier for the currently equipped chassis appearance.
+	var/selected_skin_donator_level = BASIC_DONATOR_LEVEL
 
 ///ENGINEERING
 /obj/item/robot_model/engineering
@@ -78,7 +82,11 @@
 	)
 
 /// Returns the skin name picked for the new or already installed chassis.
-/obj/item/robot_model/proc/select_skin(list/skins, obj/item/robot_model/installed_model)
+/obj/item/robot_model/proc/select_skin(obj/item/robot_model/installed_model)
+	var/client/player = robot.client
+	if(!check_menu(robot, installed_model, player))
+		return
+	var/list/skins = get_available_skins()
 	var/list/previews = list()
 	for(var/skin in skins)
 		var/list/details = skins[skin]
@@ -89,9 +97,36 @@
 			preview.transform = matrix().Scale(0.625)
 			preview.pixel_y = -11
 		previews[skin] = preview
-	return show_radial_menu(robot, robot, previews, custom_check = CALLBACK(src, PROC_REF(check_menu), robot, installed_model, robot.client), radius = 38, require_near = TRUE, tooltips = TRUE)
+	return show_radial_menu(robot, robot, previews, custom_check = CALLBACK(src, PROC_REF(check_menu), robot, installed_model, player), radius = 38, require_near = TRUE, tooltips = TRUE)
 
-/obj/item/robot_model/proc/apply_skin(list/details)
+/obj/item/robot_model/proc/can_use_skin(required_level)
+	if(!required_level)
+		return TRUE
+	var/client/player = GET_CLIENT(robot)
+	return player?.get_donator_level() >= required_level
+
+/obj/item/robot_model/proc/get_available_skins()
+	var/list/catalog = get_skin_catalog()
+	var/list/available = list()
+	for(var/skin in catalog)
+		var/list/details = catalog[skin]
+		if(can_use_skin(details[SKIN_DONATOR_LEVEL]))
+			available[skin] = details
+	return available
+
+/obj/item/robot_model/proc/apply_skin(skin)
+	if(!istext(skin))
+		return FALSE
+	var/list/catalog = get_skin_catalog()
+	var/list/details = catalog?[skin]
+	if(!details || !can_use_skin(details[SKIN_DONATOR_LEVEL]))
+		return FALSE
+	set_skin_details(details)
+	return TRUE
+
+/obj/item/robot_model/proc/set_skin_details(list/details)
+	PRIVATE_PROC(TRUE)
+	selected_skin_donator_level = details[SKIN_DONATOR_LEVEL] || BASIC_DONATOR_LEVEL
 	cyborg_base_icon = isnull(details[SKIN_ICON_STATE]) ? initial(cyborg_base_icon) : details[SKIN_ICON_STATE]
 	cyborg_icon = details[SKIN_ICON]
 	robot.base_pixel_x = isnull(details[SKIN_PIXEL_X]) ? initial(robot.base_pixel_x) : details[SKIN_PIXEL_X]
@@ -101,14 +136,39 @@
 	if(!isnull(details[SKIN_TRAITS]))
 		model_traits += details[SKIN_TRAITS]
 
+/// A new pilot can take control of a chassis whose previous owner equipped a subscription skin.
+/obj/item/robot_model/proc/check_pilot_skin()
+	if(can_use_skin(selected_skin_donator_level))
+		return
+	// Use the original chassis' stock preset, including its matching lights and hat position.
+	var/list/catalog = get_skin_catalog()
+	var/list/stock = list()
+	for(var/skin in catalog)
+		var/list/details = catalog[skin]
+		if(!details[SKIN_DONATOR_LEVEL] && details[SKIN_ICON_STATE] == initial(cyborg_base_icon))
+			stock = details
+			break
+	set_skin_details(stock)
+	var/obj/item/borg_chameleon/projector = locate() in modules
+	if(projector?.active)
+		projector.saved_icon_state = cyborg_base_icon
+		projector.saved_light_key = special_light_key
+		cyborg_base_icon = projector.disguise
+		special_light_key = null
+	else
+		robot.icon = cyborg_icon || initial(robot.icon)
+		robot.hat_offset = hat_offset
+	if(!(locate(/datum/action/choose_borg_skin) in robot.actions))
+		offer_preset_skin_choice(TRUE)
+
 /// Preconfigured borgs may have no player yet. Offer the cosmetic choice on the installed chassis.
 /obj/item/robot_model/proc/offer_preset_skin_choice(forced)
-	if((borg_skins && !forced) || !length(get_preset_skins()))
+	if((borg_skins && !forced) || !length(get_skin_catalog()))
 		return
 	var/datum/action/choose_borg_skin/action = new(src)
 	action.Grant(robot)
 
-/obj/item/robot_model/proc/get_preset_skins()
+/obj/item/robot_model/proc/get_skin_catalog()
 	if(length(borg_skins))
 		return borg_skins
 	switch(type)
@@ -142,19 +202,15 @@
 		if(feedback)
 			owner.balloon_alert(owner, "сначала отключите маскировку")
 		return FALSE
-	return TRUE
+	return length(model.get_available_skins()) > 1
 
 /datum/action/choose_borg_skin/Trigger(mob/clicker, trigger_flags)
 	if(!..())
 		return FALSE
 	var/obj/item/robot_model/model = target
-	var/skin = model.select_skin(model.get_preset_skins(), model)
-	if(!skin || QDELETED(src) || !IsAvailable())
+	var/skin = model.select_skin(model)
+	if(!skin || QDELETED(src) || !IsAvailable() || !model.apply_skin(skin))
 		return FALSE
-	var/list/skins = model.get_preset_skins()
-	if(!(skin in skins))
-		return FALSE
-	model.apply_skin(skins[skin])
 	model.robot.icon = model.cyborg_icon || initial(model.robot.icon)
 	model.robot.hat_offset = model.hat_offset
 	model.robot.update_icons()

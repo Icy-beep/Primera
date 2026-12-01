@@ -267,10 +267,9 @@
 		robot.balloon_alert(robot, "can't transform right now!")
 		return FALSE
 	if(islist(borg_skins) && !forced)
-		var/skin = select_skin(borg_skins, old_model)
-		if(!skin)
+		var/skin = select_skin(old_model)
+		if(!apply_skin(skin))
 			return FALSE
-		apply_skin(borg_skins[skin])
 	for(var/i in old_model.added_modules)
 		added_modules += i
 		old_model.added_modules -= i
@@ -335,7 +334,7 @@
  * * player The client that opened the menu
  */
 /obj/item/robot_model/proc/check_menu(mob/living/silicon/robot/user, obj/item/robot_model/old_model, client/player)
-	if(QDELETED(user) || QDELETED(old_model) || !player || user.client != player)
+	if(QDELETED(src) || QDELETED(user) || QDELETED(old_model) || !player || user.client != player)
 		return FALSE
 	if(user.incapacitated || HAS_TRAIT(user, TRAIT_NO_TRANSFORM))
 		return FALSE
