@@ -82,7 +82,7 @@
 	projector.deactivate(borg)
 	TEST_ASSERT_EQUAL(borg.icon_state, "ninja_m", "Removing the disguise should restore the selected ninja chassis.")
 	TEST_ASSERT_EQUAL(borg.icon, ninja_skin[SKIN_ICON], "Removing the disguise should restore the selected sprite file.")
-	TEST_ASSERT_EQUAL(borg.hat_offset, ninja_skin[SKIN_HAT_OFFSET], "Removing the disguise should restore the selected hat position.")
+	TEST_ASSERT(deep_compare_list(borg.hat_offset, ninja_skin[SKIN_HAT_OFFSET]), "Removing the disguise should restore the selected hat position.")
 
 	projector.activate(borg)
 	borg.mock_client = allocate(/datum/client_interface)
