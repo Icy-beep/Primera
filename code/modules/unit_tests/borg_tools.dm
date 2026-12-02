@@ -199,6 +199,8 @@
 	TEST_ASSERT(action.Trigger(borg), "The standby button failed to start the descent.")
 	TEST_ASSERT(wait_for_step(borg, 2, 9), "The descent never reached an intermediate pose.")
 	var/step_before_turn = borg.niko_standby_step
+	borg.opened = TRUE
+	borg.wiresexposed = TRUE
 	borg.setDir(EAST)
 	borg.update_icons()
 	TEST_ASSERT_EQUAL(borg.niko_standby_step, step_before_turn, "Turning or redrawing restarted the descent.")
@@ -206,6 +208,14 @@
 	TEST_ASSERT_EQUAL(borg.eye_lights?.icon_state, "ninja_m_kneel[step_before_turn]_e", "The visor did not follow the lowering head.")
 	TEST_ASSERT_EQUAL(borg.hat_overlay?.pixel_z, borg.model.hat_offset["east"][2] - step_before_turn, "The hat did not follow the turned and lowered head.")
 	TEST_ASSERT_EQUAL(borg.niko_standby_action, action, "A redraw replaced the player's standby action.")
+	var/panel_offset
+	for(var/mutable_appearance/overlay as anything in borg.overlays)
+		if(overlay.icon_state == "ov-opencover +w")
+			panel_offset = overlay.pixel_z
+			break
+	TEST_ASSERT_EQUAL(panel_offset, -step_before_turn, "The exposed wires did not follow the lowering torso.")
+	borg.opened = FALSE
+	borg.wiresexposed = FALSE
 
 	var/deadline = world.time + 5 SECONDS
 	UNTIL(borg.eye_lights?.icon_state == "ninja_m_standby_e" || world.time >= deadline)
