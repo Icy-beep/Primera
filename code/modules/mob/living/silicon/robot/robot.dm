@@ -310,29 +310,37 @@
 
 /mob/living/silicon/robot/update_icons()
 	cut_overlays()
+	// This proc clears every installed overlay, including those built by update_overlays().
+	managed_overlays = null
 	SSvis_overlays.remove_vis_overlay(src, managed_vis_overlays)
-	if((niko_standby_requested || niko_standby_step) && !can_niko_standby())
+	if((niko_standby_requested || niko_standby_step) && (stat == DEAD || is_empty_shell() || !has_niko_chassis()))
 		reset_niko_standby()
 	sync_niko_standby_action()
+	refresh_niko_diagnostic_hud()
 	icon_state = model.cyborg_base_icon
 	var/light_key = model.special_light_key || icon_state
 	if(niko_standby_step)
 		icon_state = "[model.cyborg_base_icon]_kneel[niko_standby_step]"
 		light_key = (niko_standby_requested && !niko_standby_timer) ? "[model.cyborg_base_icon]_standby" : icon_state
-	if(!IS_UNCONSCIOUS(src) && !IsStun() && !IsParalyzed() && !low_power_mode && !is_empty_shell()) //Not dead, not stunned, not an unpiloted AI shell.
+	if(!IS_UNCONSCIOUS(src) && !IsStun() && !IsParalyzed() && !low_power_mode && !is_empty_shell() && (!niko_standby_action || cell?.charge))
 		if(!eye_lights)
 			eye_lights = new()
 		if(lamp_enabled || lamp_doom)
 			eye_lights.icon_state = "[light_key]_l"
 			set_light_range(max(MINIMUM_USEFUL_LIGHT_RANGE, lamp_intensity))
 			set_light_color(lamp_doom ? COLOR_RED : lamp_color) //Red for doomsday killborgs, borg's choice otherwise
-			SET_PLANE_EXPLICIT(eye_lights, ABOVE_LIGHTING_PLANE, src) //glowy eyes
 		else
 			eye_lights.icon_state = "[light_key]_e"
 			eye_lights.color = COLOR_WHITE
-			SET_PLANE_EXPLICIT(eye_lights, ABOVE_GAME_PLANE, src)
 		eye_lights.icon = icon
-		add_overlay(eye_lights)
+		if(niko_standby_action)
+			eye_lights.plane = FLOAT_PLANE
+		else
+			var/light_plane = (lamp_enabled || lamp_doom) ? ABOVE_LIGHTING_PLANE : ABOVE_GAME_PLANE
+			SET_PLANE_EXPLICIT(eye_lights, light_plane, src)
+			add_overlay(eye_lights)
+	else if(niko_standby_action && stat != DEAD)
+		eye_lights = null
 
 	var/obj/item/shield_module/shield_module = locate(/obj/item/shield_module) in src
 	if(shield_module && shield_module.active)
@@ -365,6 +373,13 @@
 
 	update_appearance(UPDATE_OVERLAYS)
 
+/mob/living/silicon/robot/update_overlays()
+	. = ..()
+	if(niko_standby_action && eye_lights?.plane == FLOAT_PLANE && stat != DEAD)
+		// The coloured pixels scale with the chassis. The mask lights those pixels on this Z level.
+		. += eye_lights
+		. += emissive_appearance(icon, eye_lights.icon_state, src, effect_type = EMISSIVE_NO_BLOOM)
+
 /mob/living/silicon/robot/proc/update_worn_icons()
 	if(!hat_overlay)
 		return
@@ -381,19 +396,22 @@
 /mob/living/silicon/robot/setDir(newdir)
 	var/old_dir = dir
 	. = ..()
+	if(dir != old_dir && has_niko_chassis())
+		refresh_niko_diagnostic_hud()
 	if(. != old_dir)
 		update_worn_icons()
 
 /mob/living/silicon/robot/on_changed_z_level(turf/old_turf, turf/new_turf, same_z_layer, notify_contents)
+	. = ..()
 	if(same_z_layer || QDELING(src))
-		return ..()
+		return
 
-	if(eye_lights)
+	if(has_niko_chassis() && stat != DEAD)
+		update_icons()
+	else if(eye_lights)
 		cut_overlay(eye_lights)
-		SET_PLANE_EXPLICIT(eye_lights, PLANE_TO_TRUE(eye_lights.plane), src)
+		SET_PLANE(eye_lights, PLANE_TO_TRUE(eye_lights.plane), new_turf)
 		add_overlay(eye_lights)
-
-	return ..()
 
 /mob/living/silicon/robot/proc/self_destruct(mob/user)
 	var/turf/groundzero = get_turf(src)
