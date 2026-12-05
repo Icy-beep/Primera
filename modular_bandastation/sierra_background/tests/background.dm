@@ -78,6 +78,7 @@
 		SPECIES_FELINE = DONATOR_TIER_5,
 		SPECIES_CERULEAN = DONATOR_TIER_5,
 		SPECIES_RESOMI = DONATOR_TIER_4,
+		SPECIES_DRASK = DONATOR_TIER_2,
 	)
 	for(var/species_id in required_tiers)
 		var/required_tier = required_tiers[species_id]
@@ -117,7 +118,7 @@
 
 /datum/unit_test/donor_job_assigned_profile/Run()
 	var/datum/preferences/preferences = make_preferences()
-	var/datum/job/donor/waiter/job = allocate(/datum/job/donor/waiter)
+	var/datum/job/donor/barber/job = allocate(/datum/job/donor/barber)
 	var/datum/preference/age = GLOB.preference_entries[/datum/preference/numeric/age]
 	var/datum/preference/title = GLOB.preference_entries[/datum/preference/donor_job_titles]
 	var/datum/preference/use_current_slot = GLOB.preference_entries[/datum/preference/toggle/late_join_always_current_slot]
@@ -127,7 +128,7 @@
 	preferences.save_character()
 	preferences.switch_to_slot(assigned_slot)
 	preferences.write_preference(age, 23)
-	preferences.write_preference(title, list(job.title = "Хост сервиса"))
+	preferences.write_preference(title, list(job.title = "Стилист"))
 	preferences.save_character()
 	preferences.switch_to_slot(first_slot)
 	preferences.job_assigned_profiles = list(job.title = assigned_slot)
@@ -138,7 +139,7 @@
 	TEST_ASSERT_EQUAL(preferences.default_slot, first_slot, "Checking a job changed the selected profile.")
 	TEST_ASSERT_EQUAL(selection.slot, assigned_slot, "Latejoin ignored the job's assigned profile.")
 	TEST_ASSERT_EQUAL(selection.get_eligibility(job), JOB_UNAVAILABLE_AGE, "The active profile's age bypassed the assigned profile's restriction.")
-	TEST_ASSERT_EQUAL(preferences.get_donor_job_title(job, selection.slot), "Хост сервиса", "The role variant was read from the wrong slot.")
+	TEST_ASSERT_EQUAL(preferences.get_donor_job_title(job, selection.slot), "Стилист", "The role variant was read from the wrong slot.")
 	qdel(selection)
 
 	preferences.write_preference(use_current_slot, TRUE)
@@ -146,6 +147,22 @@
 	TEST_ASSERT_EQUAL(selection.slot, first_slot, "Latejoin ignored the explicit current-slot preference.")
 	TEST_ASSERT_EQUAL(selection.get_eligibility(job), JOB_AVAILABLE, "Latejoin checked a different profile while using the current slot.")
 	qdel(selection)
+
+/datum/unit_test/donor_job_legacy_titles
+	parent_type = /datum/unit_test/sierra_background_fixture
+
+/datum/unit_test/donor_job_legacy_titles/Run()
+	var/datum/preferences/preferences = make_preferences()
+	var/datum/preference/title = GLOB.preference_entries[/datum/preference/donor_job_titles]
+	var/list/save_data = list(title.savefile_key = list(
+		"Representative USSP" = "Дипломат СССП",
+		"Tourist USSP" = "Посетитель СССП",
+		"Free Sectors Representative" = "Посол Вольников",
+	))
+	var/list/titles = title.read(save_data, preferences)
+	TEST_ASSERT_EQUAL(titles["Representative USSP"], "Дипломат КССП", "The saved diplomat title did not carry over to the renamed faction.")
+	TEST_ASSERT_EQUAL(titles["Tourist USSP"], "Посетитель КССП", "The saved visitor title did not carry over to the renamed faction.")
+	TEST_ASSERT_EQUAL(titles["Free Sectors Representative"], "Посол Вольных Секторов", "The saved ambassador title did not carry over after renaming.")
 
 /// Every native species needs four valid defaults without inheriting human-only lore.
 /datum/unit_test/sierra_background_defaults

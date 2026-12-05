@@ -275,7 +275,8 @@ GLOBAL_LIST_INIT(unrecommended_builds, list(
 
 	if(SScentral.can_run())
 		SScentral.update_player_discord_async(ckey)
-		SScentral.update_player_donate_tier_blocking(src)
+		if(SScentral.update_player_donate_tier_blocking(src))
+			SScentral.grant_monthly_antag_tokens(src)
 
 	winset(src, null, list("browser-options" = "find")) // BANDASTATION EDIT - Removed 'refresh'
 
@@ -1278,6 +1279,7 @@ GLOBAL_LIST_INIT(unrecommended_builds, list(
 GAME_VERB_DESC(/client, stop_client_sounds, "Stop Sounds", "Stop Current Sounds", "OOC")
 	SEND_SOUND(usr, sound(null))
 	tgui_panel?.stop_music()
+	tgui_panel?.stop_instrument_music()
 	SSblackbox.record_feedback("nested tally", "preferences_verb", 1, list("Stop Self Sounds"))
 
 GAME_VERB(/client, toggle_fullscreen, "Toggle Fullscreen", "OOC")

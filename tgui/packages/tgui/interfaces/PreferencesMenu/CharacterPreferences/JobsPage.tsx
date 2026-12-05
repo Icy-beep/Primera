@@ -171,6 +171,8 @@ function JobRow(props: JobRowProps) {
   const { act, data } = useBackend<PreferencesMenuData>();
   const { className, job, name } = props;
   const publicTitle = data.donor_job_titles?.[name] || JOBS_RU[name] || name;
+  const chosenTitle = data.alt_job_titles?.[name];
+  const standardTitle = `Стандартное (${JOBS_RU[name] || name})`;
 
   const jobPreference = data.job_preferences.find((pref) => pref.job === name);
   const priority = jobPreference?.priority ?? null;
@@ -212,17 +214,38 @@ function JobRow(props: JobRowProps) {
   } else {
     rightSide = (
       <>
-        <PriorityButtons
-          createSetPriority={createSetPriority}
-          isOverflow={isOverflow}
-          priority={priority}
-        />
-        <JobSlotDropdown name={name} />
+        {!!job.alt_titles?.length && (
+          <Tooltip
+            content={`Название для активного персонажа: ${chosenTitle || standardTitle}`}
+          >
+            <div>
+              <Dropdown
+                noChevron
+                iconOnly
+                icon="id-badge"
+                width="auto"
+                menuWidth="auto"
+                selected={chosenTitle || standardTitle}
+                options={[
+                  { value: name, displayText: standardTitle },
+                  ...job.alt_titles.map((title) => ({
+                    value: title,
+                    displayText: title,
+                  })),
+                ]}
+                onSelected={(title) =>
+                  act('set_alt_job_title', { job: name, title })
+                }
+              />
+            </div>
+          </Tooltip>
+        )}
         {!!job.variant_titles && job.variant_titles.length > 1 && (
           <Dropdown
             iconOnly
             noChevron
             icon="tag"
+            menuWidth="auto"
             options={job.variant_titles}
             selected={publicTitle}
             onSelected={(title) =>
@@ -230,6 +253,12 @@ function JobRow(props: JobRowProps) {
             }
           />
         )}
+        <JobSlotDropdown name={name} />
+        <PriorityButtons
+          createSetPriority={createSetPriority}
+          isOverflow={isOverflow}
+          priority={priority}
+        />
       </>
     );
   }
@@ -253,6 +282,11 @@ function JobRow(props: JobRowProps) {
               />
             )}
             {publicTitle}
+            {chosenTitle && (
+              <Box fontSize="0.85em" opacity={0.8}>
+                {chosenTitle}
+              </Box>
+            )}
           </Stack.Item>
         </Tooltip>
         <Stack.Item className="options">{rightSide}</Stack.Item>
@@ -408,7 +442,7 @@ export function PremiumJobsPage() {
   const jobsByTier = groupBy(premiumJobs, ({ tier }) => tier);
 
   return (
-    <Stack vertical>
+    <Stack vertical className="PreferencesMenu__PremiumJobs">
       {Object.entries(jobsByTier).map(([tier, entries]) => (
         <Stack.Item key={tier}>
           <Section title={`Тир ${tier}`}>

@@ -3,7 +3,8 @@
 	id = "cyberpsychosis"
 	status_type = STATUS_EFFECT_UNIQUE
 	duration = 40 SECONDS
-	tick_interval = 0.5 SECONDS
+	// SSfastprocess runs every 0.2 seconds, so use a whole number of its cycles.
+	tick_interval = 0.6 SECONDS
 	on_remove_on_mob_delete = TRUE
 	/// The player's temporary seat. Their mind remains attached to the body.
 	var/mob/living/cyberpsychosis_backseat/backseat

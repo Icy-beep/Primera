@@ -288,6 +288,31 @@ html.loading {
   margin: var(--indent-default);
 }
 
+.lobby-antag-row {
+  display: flex;
+  gap: 3px;
+
+  .lobby-toggle_antag_roll {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .lobby-antag_tokens {
+    min-width: 3.5rem;
+    text-align: center;
+    color: var(--color-text-gold);
+
+    &.selected {
+      border-color: var(--color-text-gold);
+      background-color: var(--color-hover);
+    }
+
+    .lobby-text:before {
+      content: "\f51e";
+    }
+  }
+}
+
 .lobby_buttons-end {
   display: flex;
   gap: var(--indent-default);
@@ -515,6 +540,27 @@ html.loading {
 
   &:before {
     content: attr(data-name);
+  }
+}
+
+#lobby_roster {
+  margin-top: 0.33rem;
+  font-size: 0.85rem;
+  font-weight: normal;
+  line-height: 1.4;
+  color: var(--color-text-translucent);
+
+  overflow-wrap: anywhere;
+
+  &::after {
+    content: " ›";
+    color: var(--color-text-accent);
+  }
+
+  &:hover,
+  &:focus-visible,
+  strong {
+    color: var(--color-text-accent);
   }
 }
 

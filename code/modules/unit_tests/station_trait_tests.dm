@@ -18,13 +18,18 @@
 
 /datum/unit_test/donor_job_access/Run()
 	var/datum/job/barber = allocate(/datum/job/donor/barber)
+	var/datum/job/tattoo_artist = allocate(/datum/job/tattoo_artist)
 	var/datum/job/veteran = allocate(/datum/job/veteran_advisor)
 	var/datum/client_interface/player_client = allocate(/datum/client_interface)
 	TEST_ASSERT(!barber.can_access_donor_job(player_client), "A non-donor can select Barber.")
+	TEST_ASSERT(!tattoo_artist.can_access_donor_job(player_client), "A non-donor can select Tattoo Artist.")
 	TEST_ASSERT(!veteran.can_access_donor_job(player_client), "A non-donor can select Veteran without the trait.")
 
+	player_client.donator_level = DONATOR_TIER_1
+	TEST_ASSERT(tattoo_artist.can_access_donor_job(player_client), "Tier 1 did not unlock Tattoo Artist.")
 	player_client.donator_level = DONATOR_TIER_2
 	TEST_ASSERT(barber.can_access_donor_job(player_client), "A higher tier did not unlock Barber.")
+	TEST_ASSERT(tattoo_artist.can_access_donor_job(player_client), "A higher tier did not unlock Tattoo Artist.")
 	TEST_ASSERT(!veteran.can_access_donor_job(player_client), "A lower tier unlocked Veteran without the trait.")
 	player_client.donator_level = DONATOR_TIER_3
 	TEST_ASSERT(veteran.can_access_donor_job(player_client), "The required tier did not unlock Veteran.")
@@ -65,6 +70,9 @@
 		/datum/job/donor/representative_tsf = /obj/item/card/id/advanced/tsf/donor,
 		/datum/job/donor/tourist_ussp = /obj/item/card/id/advanced/ussp/donor,
 		/datum/job/donor/representative_ussp = /obj/item/card/id/advanced/ussp/donor,
+		/datum/job/donor/representative_skrell = /obj/item/card/id/advanced/donor_representative/skrell,
+		/datum/job/donor/representative_elysium = /obj/item/card/id/advanced/donor_representative/elysium,
+		/datum/job/donor/representative_free_sectors = /obj/item/card/id/advanced/donor_representative/free_sectors,
 	)
 	for(var/datum/job/job as anything in SSjob.all_occupations)
 		if(!job.required_donator_level)
@@ -85,11 +93,91 @@
 			TEST_ASSERT(!(ACCESS_CENT_GENERAL in card.GetAccess()), "[job.title] inherited Central Command access from the faction card.")
 
 	var/obj/item/card/id/advanced/reprinted_card = allocate(/obj/item/card/id/advanced)
-	SSid_access.apply_trim_to_card(reprinted_card, /datum/id_trim/job/donor/waiter)
-	reprinted_card.job_variant_title = "Хост сервиса"
-	TEST_ASSERT_EQUAL(reprinted_card.get_trim_assignment(), "Хост сервиса", "The issued card hid the selected job title.")
+	SSid_access.apply_trim_to_card(reprinted_card, /datum/id_trim/job/donor/barber)
+	reprinted_card.job_variant_title = "Стилист"
+	TEST_ASSERT_EQUAL(reprinted_card.get_trim_assignment(), "Стилист", "The issued card hid the selected job title.")
 	SSid_access.apply_trim_to_card(reprinted_card, /datum/id_trim/job/assistant)
 	TEST_ASSERT_EQUAL(reprinted_card.get_trim_assignment(), reprinted_card.trim.assignment, "Reprinting a card retained its old job variant.")
+
+/datum/unit_test/donor_crew_monitor/Run()
+	var/list/expected_departments = list(
+		/datum/job/donor/representative_tsf = 10,
+		/datum/job/donor/representative_ussp = 10,
+		/datum/job/donor/representative_skrell = 10,
+		/datum/job/donor/representative_elysium = 10,
+		/datum/job/donor/representative_free_sectors = 10,
+		/datum/job/donor/barber = 80,
+		/datum/job/donor/waiter = 80,
+		/datum/job/donor/administrator = 80,
+		/datum/job/donor/guard = 80,
+		/datum/job/donor/dealer = 80,
+		/datum/job/donor/banker = 80,
+		/datum/job/donor/tourist_tsf = 80,
+		/datum/job/donor/tourist_ussp = 80,
+		/datum/job/donor/migrant = 80,
+		/datum/job/donor/navy_junior_officer = 200,
+	)
+	var/list/crew = list()
+	for(var/job_type in expected_departments)
+		var/datum/job/job = SSjob.get_job_type(job_type)
+		var/mob/living/carbon/human/consistent/member = allocate(/mob/living/carbon/human/consistent, run_loc_floor_bottom_left)
+		member.job = job.title
+		member.equipOutfit(job.outfit)
+		var/obj/item/card/id/card = member.get_idcard(hand_first = FALSE)
+		var/public_title = job.alternate_titles[length(job.alternate_titles)]
+		card.job_variant_title = public_title
+		card.assignment = public_title
+		var/obj/item/clothing/under/uniform = member.w_uniform
+		uniform.set_sensor_mode(SENSOR_COORDS)
+		crew[REF(member)] = job
+
+	var/datum/crewmonitor/monitor = allocate(/datum/crewmonitor)
+	for(var/list/entry as anything in monitor.update_data(run_loc_floor_bottom_left.z))
+		var/datum/job/job = crew[entry["ref"]]
+		if(!job)
+			continue
+		var/department = expected_departments[job.type]
+		var/job_id = entry["ijob"]
+		var/department_end = department + 10
+		switch(department)
+			if(80)
+				department_end = 200
+			if(200)
+				department_end = 230
+		TEST_ASSERT_EQUAL(entry["assignment"], job.alternate_titles[length(job.alternate_titles)], "The monitor lost the chosen title for [job.title].")
+		if(job_id <= department || job_id >= department_end || !(job_id % 10))
+			TEST_FAIL("The monitor gave [job.title] an incorrect job ID: [job_id].")
+		crew -= entry["ref"]
+	TEST_ASSERT_EQUAL(length(crew), 0, "The monitor did not report every active donor sensor.")
+
+/datum/unit_test/donor_medical_record_icon/Run()
+	var/obj/machinery/computer/records/medical/console = allocate(/obj/machinery/computer/records/medical)
+	var/mob/living/carbon/human/consistent/user = allocate(/mob/living/carbon/human/consistent)
+	var/datum/record/crew/officer_record = allocate(/datum/record/crew)
+	officer_record.rank = "Младший офицер флота Нанотрейзен"
+	officer_record.trim = officer_record.rank
+	var/list/data = console.ui_data(user)
+	for(var/list/entry as anything in data["records"])
+		if(entry["crew_ref"] != REF(officer_record))
+			continue
+		TEST_ASSERT_EQUAL(entry["rank"], officer_record.rank, "The medical record lost the chosen title.")
+		TEST_ASSERT_EQUAL(entry["job_icon"], FA_ICON_ANCHOR, "The medical record lost the junior officer's icon.")
+		return
+	TEST_FAIL("The junior officer's record was missing from the medical console.")
+
+/datum/unit_test/donor_dealer_card_access/Run()
+	var/mob/living/carbon/human/dummy/consistent/dealer = allocate(/mob/living/carbon/human/dummy/consistent)
+	dealer.equipOutfit(/datum/outfit/job/donor/dealer)
+	var/obj/item/card/id/card = dealer.get_idcard(hand_first = FALSE)
+	TEST_ASSERT_NOTNULL(card, "The Dealer did not receive an ID.")
+	var/obj/machinery/door/airlock/door = allocate(/obj/machinery/door/airlock)
+	door.req_access = list(ACCESS_SERVICE)
+	if(!door.check_access(card))
+		TEST_FAIL("The Dealer could not open a service door.")
+	for(var/supply_access in list(ACCESS_CARGO, ACCESS_SHIPPING, ACCESS_MINERAL_STOREROOM))
+		door.req_access = list(supply_access)
+		if(door.check_access(card))
+			TEST_FAIL("The Dealer could open a door with [supply_access].")
 
 /datum/unit_test/prisoner_initial_record
 	var/mob/living/carbon/human/dummy/consistent/prisoner

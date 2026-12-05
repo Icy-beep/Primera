@@ -13,6 +13,8 @@ SUBSYSTEM_DEF(job)
 	var/list/name_occupations = list()
 	/// Dictionary of all jobs, keys are types.
 	var/list/datum/job/type_occupations = list()
+	/// Allowed cosmetic titles by original job title, including jobs unavailable on this map.
+	var/list/alt_job_titles_by_job
 
 	/// Dictionary of jobs indexed by the experience type they grant.
 	var/list/experience_jobs_map = list()
@@ -149,6 +151,7 @@ SUBSYSTEM_DEF(job)
 /datum/controller/subsystem/job/proc/setup_occupations()
 	name_occupations = list()
 	type_occupations = list()
+	alt_job_titles_by_job = list()
 
 	var/list/all_jobs = subtypesof(/datum/job)
 	if(!length(all_jobs))
@@ -169,6 +172,8 @@ SUBSYSTEM_DEF(job)
 
 	for(var/job_type in all_jobs)
 		var/datum/job/job = new job_type()
+		if((job.job_flags & JOB_NEW_PLAYER_JOINABLE) && length(job.alt_titles))
+			alt_job_titles_by_job[job.title] = job.alt_titles
 		if(!job.config_check())
 			continue
 		// Saved playtime must still count when the current map disables a job.
@@ -232,6 +237,12 @@ SUBSYSTEM_DEF(job)
 		setup_occupations()
 	return name_occupations[rank]
 
+/// Returns the allowed cosmetic titles for the original job title, even if the job is unavailable.
+/datum/controller/subsystem/job/proc/get_job_alt_titles(job_title)
+	if(isnull(alt_job_titles_by_job))
+		setup_occupations()
+	return alt_job_titles_by_job[job_title]
+
 /datum/controller/subsystem/job/proc/get_job_type(jobtype)
 	RETURN_TYPE(/datum/job)
 	if(!length(all_occupations))
@@ -258,6 +269,9 @@ SUBSYSTEM_DEF(job)
 	job_debug("AR: Running, Player: [player], Job: [isnull(job) ? "null" : job], LateJoin: [latejoin]")
 	if(!player?.mind || !job)
 		job_debug("AR: Failed, player has no mind or job is null. Player: [player], Rank: [isnull(job) ? "null" : job.type]")
+		return FALSE
+
+	if(!latejoin && !debug_spawn && (SEND_SIGNAL(src, COMSIG_CHECK_JOB_ASSIGNMENT, player, job) & BLOCK_JOB_ASSIGNMENT))
 		return FALSE
 
 	var/client/player_client = GET_CLIENT(player)
@@ -474,6 +488,12 @@ SUBSYSTEM_DEF(job)
 	shuffle_inplace(unassigned)
 
 	handle_feedback_gathering()
+
+	// Run assignment callbacks outside signal handlers because they may sleep.
+	var/list/roundstart_roster_callbacks = list()
+	SEND_SIGNAL(src, COMSIG_COLLECT_ROUNDSTART_ASSIGNMENT_CALLBACKS, roundstart_roster_callbacks)
+	for(var/datum/callback/assignment_callback as anything in roundstart_roster_callbacks)
+		assignment_callback.Invoke()
 
 	// Assign any priority positions before all other standard job selections.
 	job_debug("DO: Assigning priority positions")

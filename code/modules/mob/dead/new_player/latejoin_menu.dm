@@ -41,7 +41,7 @@ GLOBAL_DATUM_INIT(latejoin_menu, /datum/latejoin_menu, new)
 			user.jobs_menu_mounted = FALSE
 			addtimer(CALLBACK(src, PROC_REF(scream_at_player), user), 5 SECONDS)
 
-		ui = new(user, src, "JobSelection", "Latejoin Menu")
+		ui = new(user, src, "JobSelection", "Позднее присоединение")
 		ui.open()
 
 /datum/latejoin_menu/proc/scream_at_player(mob/dead/new_player/player)
@@ -58,18 +58,19 @@ GLOBAL_DATUM_INIT(latejoin_menu, /datum/latejoin_menu, new)
 	if(!owner.is_latejoin_request_current(requester, request_mind, editing_slot))
 		return list()
 	var/list/departments = list()
+	var/round_duration = world.time - SSticker.round_start_time
 	var/list/data = list(
 		"disable_jobs_for_non_observers" = SSlag_switch.measures[DISABLE_NON_OBSJOBS],
-		"round_duration" = DisplayTimeText(world.time - SSticker.round_start_time, round_seconds_to = 1),
+		"round_duration" = round_duration < 1 SECONDS ? "0 секунд" : DisplayTimeText(round_duration, round_seconds_to = 1),
 		"edit_slot" = editing_slot,
 		"departments" = departments,
 	)
 	if(SSshuttle.emergency)
 		switch(SSshuttle.emergency.mode)
 			if(SHUTTLE_ESCAPE)
-				data["shuttle_status"] = "The station has been evacuated."
+				data["shuttle_status"] = "Станция эвакуирована."
 			if(SHUTTLE_CALL, SHUTTLE_DOCKED, SHUTTLE_IGNITING, SHUTTLE_ESCAPE)
-				data["shuttle_status"] = "The station is currently undergoing evacuation procedures."
+				data["shuttle_status"] = "На станции идёт эвакуация."
 
 	for(var/datum/job/prioritized_job in SSjob.prioritized_jobs)
 		if(prioritized_job.current_positions >= prioritized_job.total_positions)
@@ -120,7 +121,6 @@ GLOBAL_DATUM_INIT(latejoin_menu, /datum/latejoin_menu, new)
 	return data
 
 /datum/latejoin_menu/ui_static_data(mob/user)
-	var/static/list/premium_job_icons = list()
 	var/list/departments = list()
 
 	for(var/datum/job_department/department as anything in SSjob.joinable_departments)
@@ -136,16 +136,10 @@ GLOBAL_DATUM_INIT(latejoin_menu, /datum/latejoin_menu, new)
 			if(LAZYLEN(job_datum.departments_list) > 1 && job_datum.departments_list[1] != department.type && !(department.department_bitflags & DEPARTMENT_BITFLAG_COMMAND))
 				continue
 
-			var/list/job_data = list(
+			department_jobs[job_datum.title] = list(
 				"command" = !!(job_datum.departments_bitflags & DEPARTMENT_BITFLAG_COMMAND),
 				"description" = job_datum.description,
 			)
-			if(job_datum.required_donator_level)
-				if(isnull(premium_job_icons[job_datum.type]))
-					premium_job_icons[job_datum.type] = icon2base64(get_job_hud_icon(job_datum)) || ""
-				job_data["job_icon"] = premium_job_icons[job_datum.type]
-
-			department_jobs[job_datum.title] = job_data
 
 	return list("departments_static" = departments)
 

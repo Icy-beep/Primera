@@ -60,6 +60,7 @@
 #define JOB_CLOWN_RU "Клоун"
 #define JOB_MIME_RU "Мим"
 #define JOB_CURATOR_RU "Куратор"
+#define JOB_TATTOO_ARTIST_RU "Тату-мастер"
 #define JOB_CHAPLAIN_RU "Священник"
 #define JOB_PSYCHOLOGIST_RU "Психолог"
 
@@ -67,12 +68,15 @@ GLOBAL_LIST_INIT(job_titles_ru, list(
 	"Barber" = "Парикмахер",
 	"Waiter" = "Официант",
 	"Tourist TSF" = "Турист ТСФ",
-	"Tourist USSP" = "Турист СССП",
+	"Tourist USSP" = "Турист КССП",
 	"Migrant" = "Мигрант",
 	"Administrator" = "Сервис-администратор",
 	"Guard" = "Охранник сервиса",
 	"Representative TSF" = "Представитель ТСФ",
-	"Representative USSP" = "Представитель СССП",
+	"Representative USSP" = "Представитель КССП",
+	"Skrell Empire Representative" = "Представитель Империи Скреллов",
+	"Elysium Dominion Representative" = "Представитель Доминиона Элизиум",
+	"Free Sectors Representative" = "Представитель Вольных Секторов",
 	"Dealer" = "Торговец",
 	"Banker" = "Банкир",
 	"Nanotrasen Navy Junior Officer" = "Младший офицер Центрального командования",
@@ -130,6 +134,7 @@ GLOBAL_LIST_INIT(job_titles_ru, list(
 	JOB_EXPLORER = JOB_EXPLORER_RU,
 	//Service
 	JOB_BARTENDER = JOB_BARTENDER_RU,
+	JOB_PUN_PUN = "Пун-Пун",
 	JOB_BOTANIST = JOB_BOTANIST_RU,
 	JOB_COOK = JOB_COOK_RU,
 	JOB_CHEF = JOB_CHEF_RU,
@@ -137,6 +142,7 @@ GLOBAL_LIST_INIT(job_titles_ru, list(
 	JOB_CLOWN = JOB_CLOWN_RU,
 	JOB_MIME = JOB_MIME_RU,
 	JOB_CURATOR = JOB_CURATOR_RU,
+	JOB_TATTOO_ARTIST = JOB_TATTOO_ARTIST_RU,
 	JOB_CHAPLAIN = JOB_CHAPLAIN_RU,
 	JOB_PSYCHOLOGIST = JOB_PSYCHOLOGIST_RU,
 ))

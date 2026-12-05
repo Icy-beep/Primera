@@ -116,7 +116,7 @@ There are several things that need to be remembered:
 
 		// BANDASTATION ADDITION START - Species clothing icons
 		var/species_id = get_bodypart(BODY_ZONE_CHEST)?.limb_id
-		var/species_icon = uniform.get_species_worn_icon(species_id, target_overlay)
+		var/species_icon = uniform.get_species_worn_icon(species_id, target_overlay, ITEM_SLOT_ICLOTHING)
 		if(species_icon)
 			icon_file = species_icon
 			handled_by_bodyshape = TRUE
@@ -138,9 +138,17 @@ There are several things that need to be remembered:
 			// AI EDIT END
 		)
 
-		apply_height(uniform_overlay, ENTIRE_BODY)
-		var/obj/item/bodypart/chest/my_chest = get_bodypart(BODY_ZONE_CHEST)
-		my_chest?.worn_uniform_offset?.apply_offset(uniform_overlay)
+		var/fitted_uniform_icon
+		if(mob_height == NATIVE_MONKEY_HEIGHT_MEDIUM)
+			// Keep separately positioned blood, damage and accessory layers on the standard path.
+			if(!uniform.damaged_clothes && !length(uniform.attached_accessories) && !GET_ATOM_BLOOD_DECAL_LENGTH(uniform))
+				fitted_uniform_icon = get_lesser_form_uniform_icon(uniform_overlay.icon, uniform_overlay.icon_state, !(uniform.body_parts_covered & LEGS), species_id)
+		if(fitted_uniform_icon)
+			uniform_overlay.icon = fitted_uniform_icon
+		else
+			apply_height(uniform_overlay, ENTIRE_BODY, worn_clothing = TRUE)
+			var/obj/item/bodypart/chest/my_chest = get_bodypart(BODY_ZONE_CHEST)
+			my_chest?.worn_uniform_offset?.apply_offset(uniform_overlay)
 		overlays_standing[UNIFORM_LAYER] = uniform_overlay
 
 	apply_overlay(UNIFORM_LAYER)
@@ -200,7 +208,7 @@ There are several things that need to be remembered:
 	var/icon_file = 'icons/mob/clothing/hands.dmi'
 	// BANDASTATION EDIT START - Species clothing icons
 	// AI EDIT START - Match the fitted sprite to the slot-specific worn state
-	var/species_icon = gloves.get_species_worn_icon(dna?.species?.id, gloves.get_worn_icon_state(ITEM_SLOT_GLOVES))
+	var/species_icon = gloves.get_species_worn_icon(dna?.species?.id, gloves.get_worn_icon_state(ITEM_SLOT_GLOVES), ITEM_SLOT_GLOVES)
 	// AI EDIT END
 	// BANDASTATION EDIT END - Species clothing icons
 
@@ -248,7 +256,7 @@ There are several things that need to be remembered:
 		var/icon_file = 'icons/mob/clothing/eyes.dmi'
 		// BANDASTATION EDIT START - Species clothing icons
 		// AI EDIT START - Match the fitted sprite to the slot-specific worn state
-		var/species_icon = glasses.get_species_worn_icon(my_head.limb_id, glasses.get_worn_icon_state(ITEM_SLOT_EYES))
+		var/species_icon = glasses.get_species_worn_icon(my_head.limb_id, glasses.get_worn_icon_state(ITEM_SLOT_EYES), ITEM_SLOT_EYES)
 		// AI EDIT END
 		// BANDASTATION EDIT END - Species clothing icons
 
@@ -279,7 +287,7 @@ There are several things that need to be remembered:
 		if(!worn_item || HAS_TRAIT(worn_item, TRAIT_NO_WORN_ICON))
 			continue
 
-		var/species_icon = worn_item.get_species_worn_icon(my_head.limb_id, worn_item.get_worn_icon_state(ear_slot))
+		var/species_icon = worn_item.get_species_worn_icon(my_head.limb_id, worn_item.get_worn_icon_state(ear_slot), ear_slot)
 		var/mutable_appearance/ears_overlay = worn_item.build_worn_icon(
 			default_layer = EARS_LAYER,
 			default_icon_file = get_default_icon_by_slot(ear_slot),
@@ -310,7 +318,7 @@ There are several things that need to be remembered:
 		var/icon_file = 'icons/mob/clothing/neck.dmi'
 
 		// AI EDIT START - Match fitted and rendered neck states to the equipment slot
-		var/species_icon = worn_item.get_species_worn_icon(get_bodypart(BODY_ZONE_CHEST)?.limb_id, worn_item.get_worn_icon_state(ITEM_SLOT_NECK)) // BANDASTATION ADDITION - Species clothing icons
+		var/species_icon = worn_item.get_species_worn_icon(get_bodypart(BODY_ZONE_CHEST)?.limb_id, worn_item.get_worn_icon_state(ITEM_SLOT_NECK), ITEM_SLOT_NECK) // BANDASTATION ADDITION - Species clothing icons
 		var/mutable_appearance/neck_overlay = worn_item.build_worn_icon(default_layer = NECK_LAYER, default_icon_file = icon_file, override_file = species_icon, bodyshape = bodyshape, slot_id = ITEM_SLOT_NECK) // BANDASTATION EDIT - Species clothing icons
 		// AI EDIT END
 		apply_height(neck_overlay, ENTIRE_BODY)
@@ -337,7 +345,7 @@ There are several things that need to be remembered:
 
 		// BANDASTATION EDIT START - Species clothing icons
 		// AI EDIT START - Match the fitted sprite to the slot-specific worn state
-		var/species_icon = shoes.get_species_worn_icon(dna?.species?.id, shoes.get_worn_icon_state(ITEM_SLOT_FEET))
+		var/species_icon = shoes.get_species_worn_icon(dna?.species?.id, shoes.get_worn_icon_state(ITEM_SLOT_FEET), ITEM_SLOT_FEET)
 		// AI EDIT END
 		// BANDASTATION EDIT END - Species clothing icons
 
@@ -399,7 +407,7 @@ There are several things that need to be remembered:
 
 		var/species_id = get_bodypart(BODY_ZONE_HEAD)?.limb_id
 		// AI EDIT START - Match the fitted sprite to the slot-specific worn state
-		var/species_icon = worn_item.get_species_worn_icon(species_id, worn_item.get_worn_icon_state(ITEM_SLOT_HEAD))
+		var/species_icon = worn_item.get_species_worn_icon(species_id, worn_item.get_worn_icon_state(ITEM_SLOT_HEAD), ITEM_SLOT_HEAD)
 		// AI EDIT END
 		if(species_icon)
 			icon_file = species_icon
@@ -439,7 +447,7 @@ There are several things that need to be remembered:
 
 		// BANDASTATION EDIT START - Species clothing icons
 		// AI EDIT START - Match the fitted sprite to the slot-specific worn state
-		var/species_icon = belt.get_species_worn_icon(dna?.species?.id, belt.get_worn_icon_state(ITEM_SLOT_BELT))
+		var/species_icon = belt.get_species_worn_icon(dna?.species?.id, belt.get_worn_icon_state(ITEM_SLOT_BELT), ITEM_SLOT_BELT)
 		// AI EDIT END
 		// BANDASTATION EDIT END - Species clothing icons
 
@@ -475,7 +483,7 @@ There are several things that need to be remembered:
 
 		var/obj/item/bodypart/chest/bodypart_chest = src.get_bodypart(BODY_ZONE_CHEST)
 		// AI EDIT START - Match the fitted sprite to the slot-specific worn state
-		var/species_icon = worn_item.get_species_worn_icon(bodypart_chest?.limb_id, worn_item.get_worn_icon_state(ITEM_SLOT_OCLOTHING)) // BANDASTATION EDIT - Slot-specific worn states
+		var/species_icon = worn_item.get_species_worn_icon(bodypart_chest?.limb_id, worn_item.get_worn_icon_state(ITEM_SLOT_OCLOTHING), ITEM_SLOT_OCLOTHING) // BANDASTATION EDIT - Slot-specific worn states
 		// AI EDIT END
 		if(species_icon)
 			icon_file = species_icon
@@ -493,7 +501,7 @@ There are several things that need to be remembered:
 		// AI EDIT START - Pass the actual equipment slot to worn rendering
 		var/mutable_appearance/suit_overlay = wear_suit.build_worn_icon(default_layer = SUIT_LAYER, default_icon_file = icon_file, override_file = mutant_override ? icon_file : null, bodyshape = bodyshape, slot_id = ITEM_SLOT_OCLOTHING) // BANDASTATION EDIT - Slot-specific worn states
 		// AI EDIT END
-		apply_height(suit_overlay, ENTIRE_BODY)
+		apply_height(suit_overlay, ENTIRE_BODY, worn_clothing = TRUE)
 		var/obj/item/bodypart/chest/my_chest = get_bodypart(BODY_ZONE_CHEST)
 		my_chest?.worn_suit_offset?.apply_offset(suit_overlay)
 		overlays_standing[SUIT_LAYER] = suit_overlay
@@ -528,7 +536,7 @@ There are several things that need to be remembered:
 
 		var/obj/item/bodypart/head/bodypart_head = src.get_bodypart(BODY_ZONE_HEAD)
 		// AI EDIT START - Match the fitted sprite to the slot-specific worn state
-		var/species_icon = worn_item.get_species_worn_icon(bodypart_head?.limb_id, worn_item.get_worn_icon_state(ITEM_SLOT_MASK)) // BANDASTATION EDIT - Slot-specific worn states
+		var/species_icon = worn_item.get_species_worn_icon(bodypart_head?.limb_id, worn_item.get_worn_icon_state(ITEM_SLOT_MASK), ITEM_SLOT_MASK) // BANDASTATION EDIT - Slot-specific worn states
 		// AI EDIT END
 		if(species_icon)
 			icon_file = species_icon
@@ -566,7 +574,7 @@ There are several things that need to be remembered:
 
 		// BANDASTATION EDIT START - Species clothing icons
 		// AI EDIT START - Match the fitted sprite to the slot-specific worn state
-		var/species_icon = back.get_species_worn_icon(dna?.species?.id, back.get_worn_icon_state(ITEM_SLOT_BACK))
+		var/species_icon = back.get_species_worn_icon(dna?.species?.id, back.get_worn_icon_state(ITEM_SLOT_BACK), ITEM_SLOT_BACK)
 		// AI EDIT END
 		// BANDASTATION EDIT END - Species clothing icons
 		// AI EDIT START - Pass the actual equipment slot to worn rendering
@@ -954,20 +962,22 @@ generate/load female uniform sprites matching all previously decided variables
  *
  * * appearance - The appearance to apply the height changes to
  * * body_area - The body area this appearance is on, used to determine what offsets/filters to apply
+ * * worn_clothing - The clothing sprite uses standard proportions even on a body drawn at its final size.
  */
-/mob/living/carbon/proc/apply_height(image/appearance, body_area)
+/mob/living/carbon/proc/apply_height(image/appearance, body_area, worn_clothing = FALSE)
 	return
 
-/mob/living/carbon/human/apply_height(image/appearance, body_area)
-	if(mob_height == HUMAN_HEIGHT_MEDIUM)
+/mob/living/carbon/human/apply_height(image/appearance, body_area, worn_clothing = FALSE)
+	var/render_height = worn_clothing && mob_height == NATIVE_MONKEY_HEIGHT_MEDIUM ? MONKEY_HEIGHT_MEDIUM : mob_height
+	if(render_height == HUMAN_HEIGHT_MEDIUM)
 		return // default, no handling needed
 
 	switch(body_area)
 		if(LOWER_BODY, UPPER_BODY)
-			appearance.pixel_z += GLOB.human_heights_to_offsets[mob_height][body_area]
+			appearance.pixel_z += GLOB.human_heights_to_offsets[render_height][body_area]
 			return
 		if(ENTIRE_BODY)
-			apply_height_filter(appearance)
+			apply_height_filter(appearance, render_height)
 			return
 		if(NO_MODIFY)
 			return
@@ -977,7 +987,7 @@ generate/load female uniform sprites matching all previously decided variables
 /**
  * Applies a filter to an appearance according to mob height
  */
-/mob/living/carbon/human/proc/apply_height_filter(image/appearance)
+/mob/living/carbon/human/proc/apply_height_filter(image/appearance, render_height)
 	PRIVATE_PROC(TRUE)
 
 	var/static/icon/cut_torso_mask = icon('icons/effects/cut.dmi', "Cut1")
@@ -1000,7 +1010,7 @@ generate/load female uniform sprites matching all previously decided variables
 		"Monkey_Gnome_Cut_Legs",
 	))
 
-	switch(mob_height)
+	switch(render_height)
 		// Don't set this one directly, use TRAIT_DWARF
 		if(MONKEY_HEIGHT_DWARF)
 			appearance.add_filters(list(
@@ -1109,7 +1119,7 @@ generate/load female uniform sprites matching all previously decided variables
 	// Otherwise overlays, such as worn overlays on icons, won't have the filter "applied", and the effect kinda breaks
 	if(!(appearance.appearance_flags & KEEP_TOGETHER))
 		for(var/mutable_appearance/child_overlay as anything in appearance.underlays + appearance.overlays)
-			apply_height_filter(child_overlay)
+			apply_height_filter(child_overlay, render_height)
 
 	return appearance
 
