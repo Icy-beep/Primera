@@ -226,6 +226,13 @@
 		TEST_ASSERT(!silicon.has_status_effect(/datum/status_effect/forced_combat/cyberpsychosis), "[silicon.type] accepted cyberpsychosis.")
 		TEST_ASSERT_NULL(locate(/mob/living/cyberpsychosis_backseat) in silicon.contents, "An excluded silicon received a control lock.")
 
+/datum/unit_test/cyberpsychosis_silicon_exclusion/Destroy()
+	// The temporary AI must not trigger a station-wide evacuation during teardown.
+	var/was_cascade = SSshuttle.supermatter_cascade
+	SSshuttle.supermatter_cascade = TRUE
+	. = ..()
+	SSshuttle.supermatter_cascade = was_cascade
+
 /// Native organs and biology must not add burden or bypass the shared episode lifecycle.
 /datum/unit_test/cyberpsychosis_species/Run()
 	var/list/species_types = list(

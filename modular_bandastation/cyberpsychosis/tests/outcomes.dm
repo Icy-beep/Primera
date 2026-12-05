@@ -196,7 +196,12 @@
 				character.set_current(null)
 				host.mind = replacement
 				qdel(episode)
-				TEST_ASSERT_EQUAL(host.key, "@cyberpsychosis_volunteer", "Cleanup took a client after an unrelated mind change.")
+				var/key_after_cleanup = host.key
+				// Detach the test-owned replacement before allocate() tears it down.
+				host.mind = character
+				replacement.set_current(null)
+				character.set_current(host)
+				TEST_ASSERT_EQUAL(key_after_cleanup, "@cyberpsychosis_volunteer", "Cleanup took a client after an unrelated mind change.")
 				TEST_ASSERT(SSsounds.using_channels[num2text(ghost_sound_channel)] != lease, "Mind change leaked the volunteer sound channel.")
 				continue
 		TEST_ASSERT(QDELETED(episode) && QDELETED(seat), "[ending]: expiry/death leaked the effect or owner seat.")
