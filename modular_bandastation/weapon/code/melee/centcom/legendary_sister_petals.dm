@@ -135,6 +135,7 @@
 /obj/effect/temp_visual/sister_petals
 	name = "серебряные лепестки"
 	icon = SISTER_PETAL_ICON
+	icon_state = "swarm"
 	randomdir = FALSE
 	duration = 3 SECONDS
 
@@ -148,7 +149,6 @@
 	layer = BELOW_MOB_LAYER
 
 /obj/effect/temp_visual/sister_petals/swarm
-	icon_state = "swarm"
 	duration = SISTER_PETAL_WAVE_INTERVAL
 
 #undef SISTER_PETAL_RANGE
